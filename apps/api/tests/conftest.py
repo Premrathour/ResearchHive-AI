@@ -18,7 +18,11 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    settings = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'test.db'}")
+    settings = Settings(
+        _env_file=None,
+        qdrant_path=tmp_path / "vectors",
+        database_url=f"sqlite:///{tmp_path / 'test.db'}",
+    )
     cfg = Config(str(API_DIR / "alembic.ini"))
     cfg.attributes["database_url"] = settings.database_url
     command.upgrade(cfg, "head")

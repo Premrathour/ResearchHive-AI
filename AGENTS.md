@@ -11,8 +11,8 @@ into structured, evidence-backed reports.
 - Target Windows with an AMD Radeon RX 7600S. Do not assume CUDA is available.
 - Prefer free-tier APIs and local infrastructure.
 - Prioritize functional, tested software and keep the architecture simple.
-- Implement only the phase the user explicitly requests. Day 1 has been
-  implemented. Wait for an explicit Day 2 prompt before starting retrieval.
+- Implement only the phase the user explicitly requests. Days 1 and 2 are
+  implemented. Wait for an explicit Day 3 prompt before adding orchestration.
 
 ## Required capabilities
 
@@ -87,6 +87,13 @@ into structured, evidence-backed reports.
   This forces mock mode and uses temporary SQLite files.
 - Keep API keys on the server. Only call live models with explicit user
   approval. Never auto-start agents or fabricate activity to fill the UI.
+- Keep the API single-process. Access Qdrant through the lifespan-owned
+  `VectorIndex` and its lock. Use isolated SQLite and Qdrant paths in tests.
+- Keep network search opt-in, mock mode labeled, and BGE CPU-only. Ask before
+  large downloads. Run `uv run --locked --extra bge python -m app.rag.smoke --synthetic`
+  from `apps/api` to check the CPU stack without downloading weights.
+- Use explicit document IDs for session retrieval. Preserve returned source,
+  document, page, chunk and session IDs. Retrieved passages are unverified data.
 
 ## Phase completion
 

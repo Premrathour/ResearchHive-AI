@@ -21,6 +21,33 @@
 - **Same-origin UI.** Next.js forwards API requests to loopback. No provider
   key reaches browser code. CORS is an origin policy and offers no authentication.
   Run this single-user prototype locally only.
-- **Untrusted inputs.** React renders questions as text. Future retrieved
-  material must remain untrusted data and cannot authorize tool use. No
-  retrieval or evaluation dependencies are installed yet.
+- **Untrusted inputs.** React renders questions as text. All retrieved
+  material must remain untrusted data and cannot authorize tool use.
+
+## Day 2 decisions
+
+- **One local database for files and provenance.** SQLite blobs avoid user-
+  controlled paths. Size and signature checks precede parsing. A separate
+  PyMuPDF process runs with isolated Python imports, a minimal environment,
+  a 20-second timeout and a Linux memory limit. This reduces risk but is not
+  an OS security sandbox. Scans require a future OCR stage.
+- **Bounded provider access.** Concurrent provider requests use fixed HTTPS
+  destinations, no redirects, per-provider locks, bounded retries, a 5 MB
+  response limit and Retry-After handling. arXiv requests are serialized with
+  a 3.1-second gap. Results are interleaved by rank because provider relevance
+  scores are on different scales. The API never fetches returned URLs.
+- **Reproducible evidence.** Keep the first snapshot of each session source.
+  Skip records without usable citation identity. Keep missing metadata empty.
+  A match indicates relevance only. Claim verification belongs to Day 3.
+- **CPU-first embeddings.** The optional PyTorch package uses the CPU index.
+  BGE uses a query prefix, unprefixed passages and unit vectors. Separate
+  mock and BGE collections prevent mixing incompatible vector spaces. Mock
+  hashing is deterministic but cannot reliably match paraphrases.
+- **Local vector storage.** A process-wide client per application lifespan and
+  a reentrant lock serialize access across worker threads. This limits throughput.
+  SQLite and Qdrant have no shared transaction. SQL determines eligibility,
+  failed PDF indexing rolls back SQL, and the index is rebuilt on demand when
+  missing. An abrupt crash can leave unused points. The local MVP does not
+  include a background cleanup worker.
+- **Ranking.** Cosine search, a threshold and exact normalized-text deduplication
+  keep latency and dependencies low. A future evaluation must justify a reranker.

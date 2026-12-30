@@ -94,9 +94,12 @@ def update_session(item: Existing, payload: UpdateSession, db: Db) -> ResearchSe
 
 
 @sessions.delete("/{session_id}", status_code=204)
-def delete_session(item: Existing, db: Db) -> Response:
-    db.delete(item)
-    db.commit()
+def delete_session(item: Existing, db: Db, request: Request) -> Response:
+    index = request.app.state.index
+    with index.lock:
+        index.delete("session_id", item.id)
+        db.delete(item)
+        db.commit()
     return Response(status_code=204)
 
 

@@ -46,3 +46,46 @@ def test_foreign_keys_and_cascade(client: TestClient):
         for model in [Evidence, Claim, Report]:
             assert db.scalar(select(model)) is None
         assert db.scalars(select(Source.title)).all() == ["second"]
+
+
+def test_day_one_migration_preserves_existing_citations(tmp_path):
+    import sqlite3
+
+    from alembic import command
+    from alembic.config import Config
+
+    from app.config import API_DIR
+
+    path = tmp_path / "legacy.db"
+    config = Config(str(API_DIR / "alembic.ini"))
+    config.attributes["database_url"] = f"sqlite:///{path}"
+    command.upgrade(config, "0001")
+    connection = sqlite3.connect(path)
+    session_id, source, claim = [uuid4().hex for _ in range(3)]
+    with connection:
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute(
+            """INSERT INTO research_sessions
+            VALUES ('Original question','deep','pending',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+            (session_id,),
+        )
+        connection.execute(
+            """INSERT INTO sources
+            VALUES ('Source',NULL,'Text',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+            (session_id, source),
+        )
+        connection.execute(
+            """INSERT INTO claims
+            VALUES ('Claim','unverified',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+            (session_id, claim),
+        )
+        connection.execute(
+            """INSERT INTO evidence
+            VALUES (?,?,?,'Quote',NULL,'supports',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+            (session_id, claim, source, uuid4().hex),
+        )
+    command.upgrade(config, "head")
+    assert connection.execute("SELECT quote FROM evidence").fetchall() == [("Quote",)]
+    assert connection.execute("SELECT provider FROM sources").fetchall() == [("legacy",)]
+    assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+    connection.close()

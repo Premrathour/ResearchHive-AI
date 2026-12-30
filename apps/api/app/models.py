@@ -3,6 +3,7 @@ from enum import StrEnum
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     Enum,
     ForeignKey,
@@ -85,6 +86,11 @@ class Source(SessionChild, Base):
     title: Mapped[str] = mapped_column(Text)
     url: Mapped[str | None] = mapped_column(Text)
     content: Mapped[str | None] = mapped_column(Text)
+    document_id: Mapped[UUID | None] = mapped_column(ForeignKey("documents.id"), index=True)
+    source_type: Mapped[str] = mapped_column(String(16), server_default="web")
+    provider: Mapped[str] = mapped_column(String(32), server_default="legacy")
+    score: Mapped[float | None]
+    details: Mapped[dict] = mapped_column(JSON, server_default="{}")
     evidence: Mapped[list["Evidence"]] = relationship(viewonly=True)
 
 
@@ -127,3 +133,24 @@ class AgentEvent(SessionChild, Base):
     agent: Mapped[str] = mapped_column(String(100))
     event_type: Mapped[str] = mapped_column(String(100))
     message: Mapped[str] = mapped_column(Text)
+
+
+class DocumentStatus(StrEnum):
+    ready = "ready"
+    needs_ocr = "needs_ocr"
+    empty = "empty"
+
+
+class Document(Base):
+    __tablename__ = "documents"
+    filename: Mapped[str] = mapped_column(String(255))
+    title: Mapped[str] = mapped_column(Text)
+    sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    size_bytes: Mapped[int]
+    page_count: Mapped[int]
+    status: Mapped[DocumentStatus]
+    details: Mapped[dict] = mapped_column(JSON)
+    ocr_pages: Mapped[list[int]] = mapped_column(JSON)
+    # Keep untrusted files out of the web root. Neither blob loads in list queries.
+    pdf: Mapped[bytes] = mapped_column(deferred=True)
+    pages: Mapped[list[str]] = mapped_column(JSON, deferred=True)

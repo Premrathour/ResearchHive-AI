@@ -21,3 +21,15 @@ next-env.d.ts
 Thumbs.db
 .idea/
 .vscode/
+# Local knowledge base, model weights and caches
+.data/
+uploads/
+qdrant*/
+model-cache/
+.huggingface/
+*.pdf
+*.safetensors
+*.pt
+*.pth
+*.onnx
+pytorch_model*.bin

@@ -24,6 +24,37 @@ class Settings(BaseSettings):
     llm_max_retries: int = Field(2, ge=0, le=4)
     llm_max_tokens: int = Field(512, ge=1, le=8192)
 
+    web_provider: Literal["mock", "tavily"] = "mock"
+    tavily_api_key: SecretStr | None = None
+    tavily_depth: Literal["basic", "advanced"] = "basic"
+    academic_provider: Literal["mock", "arxiv", "openalex", "both"] = "mock"
+    openalex_api_key: SecretStr | None = None
+    arxiv_contact: str = Field("", max_length=200, pattern=r"^[ -~]*$")
+    search_max_results: int = Field(5, ge=1, le=20)
+    search_timeout_seconds: float = Field(12, gt=0, le=60)
+    search_max_retries: int = Field(2, ge=0, le=3)
+    embedding_provider: Literal["mock", "bge"] = "mock"
+    embedding_model: Literal["BAAI/bge-small-en-v1.5"] = "BAAI/bge-small-en-v1.5"
+    embedding_batch_size: int = Field(16, ge=1, le=128)
+    qdrant_path: Path = Path(".data/qdrant")
+    chunk_size: int = Field(512, ge=4, le=512)
+    chunk_overlap: int = Field(64, ge=0, le=509)
+    retrieval_top_k: int = Field(5, ge=1, le=50)
+    min_similarity: float = Field(0.2, ge=-1, le=1)
+    max_pdf_mb: int = Field(10, ge=1, le=50)
+    max_pdf_pages: int = Field(200, ge=1, le=500)
+
+    @field_validator("qdrant_path")
+    @classmethod
+    def absolute_storage(cls, path: Path) -> Path:
+        return (API_DIR / path).resolve()
+
+    @model_validator(mode="after")
+    def validate_retrieval(self) -> "Settings":
+        if self.chunk_overlap >= self.chunk_size - 2:
+            raise ValueError("Overlap must be smaller than the usable chunk size")
+        return self
+
     @field_validator("database_url")
     @classmethod
     def sqlite_only(cls, value: str) -> str:

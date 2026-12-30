@@ -1,4 +1,4 @@
-# Day 1 architecture
+# ResearchHive architecture
 
 ```mermaid
 flowchart LR
@@ -34,6 +34,7 @@ erDiagram
     RESEARCH_SESSIONS ||--o{ AGENT_EVENTS : records
     CLAIMS ||--o{ EVIDENCE : evaluates
     SOURCES ||--o{ EVIDENCE : supplies
+    DOCUMENTS |o--o{ SOURCES : linked_by
 ```
 
 Every row has a UUID primary key and creation and update timestamps. SQLite
@@ -56,3 +57,45 @@ Every connection enables `PRAGMA foreign_keys=ON`. Deleting a session cascades
 through its data. Source and claim deletion also cascades to linked evidence.
 Session and task status values are pending, running, completed or failed.
 Only pending sessions are created in Day 1.
+
+## Day 2 retrieval
+
+```mermaid
+flowchart TD
+    Upload[Bounded multipart PDF] --> Hash[SHA-256 deduplication]
+    Hash --> Parse[PyMuPDF subprocess]
+    Parse --> SQL[(SQLite documents and sources)]
+    Query[Normalized question] --> Scope[Session and document selection]
+    Scope -->|Optional online research| Search[Tavily / OpenAlex / arXiv]
+    Search --> Dedupe[Canonical URL, DOI and title matching]
+    Dedupe --> SQL
+    SQL --> Split[Page and paragraph aware chunks]
+    Split --> Encoder[CPU BGE or mock hashing]
+    Encoder --> Vectors[(Local Qdrant · 384 dimensions)]
+    Scope --> QueryVector[Query embedding]
+    QueryVector --> Rank[Scoped cosine search]
+    Vectors --> Rank
+    Rank --> Evidence[Threshold, deduplication and provenance]
+```
+
+- Revision `0002` adds source type, provider, score and JSON metadata.
+  Sources are immutable session snapshots. Their creation timestamp records
+  initial retrieval. The document table stores unique SHA-256 hashes, filenames,
+  sizes, metadata, processing status, OCR page numbers, original bytes and
+  extracted page strings. Listing queries defer bytes and page text.
+- Revision `0003` adds indexed `sources.document_id`. The first matching PDF
+  passage in a session creates a source reference. The same file can serve
+  several sessions without duplicating vectors. Deleting a session leaves the
+  global library intact. Deleting a PDF removes all its references and evidence.
+- PDF IDs derive from the file hash. Online source IDs derive from session and
+  canonical identity. Chunk UUIDs derive from owner, page, index and original text.
+  Offsets come from the active tokenizer. The 512-token default reserves special
+  tokens, targets 64 tokens of overlap and never crosses a page. Cleaned text is
+  re-tokenized before embedding. The original passage stays in the payload.
+- Qdrant uses one collection per encoder and chunk configuration. A final
+  point marks successful indexing. Stable upserts allow batch replay. SQLite
+  determines eligible IDs before each vector query. The API filters by those
+  IDs and source type, considers up to four times top-k candidates, then
+  deduplicates normalized passages and orders ties by point ID.
+- Retrieval returns candidate evidence only. No LangGraph runs, claims,
+  verdicts or agent events are generated.

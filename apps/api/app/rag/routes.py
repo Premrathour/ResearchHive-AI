@@ -1,0 +1,150 @@
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
+from sqlalchemy import delete, select
+from starlette.concurrency import run_in_threadpool
+
+from app.models import Document, DocumentStatus, Source
+from app.rag.documents import parse_pdf, read_pdf
+from app.rag.index import VectorIndex
+from app.rag.providers import SearchProviders
+from app.rag.schemas import (
+    DocumentView,
+    RetrievalConfig,
+    RetrievalInput,
+    RetrievalOutput,
+    SearchInput,
+    SearchOutput,
+    SemanticInput,
+)
+from app.rag.service import check_scope, retrieve, save_sources
+from app.routes import Db
+from app.schemas import ErrorResponse
+
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["knowledge"],
+    responses={code: {"model": ErrorResponse} for code in (404, 413, 415, 422, 503)},
+)
+
+
+def get_index(request: Request) -> VectorIndex:
+    return request.app.state.index
+
+
+def get_providers(request: Request) -> SearchProviders:
+    return request.app.state.providers
+
+
+Index = Annotated[VectorIndex, Depends(get_index)]
+Providers = Annotated[SearchProviders, Depends(get_providers)]
+
+
+def preflight(db: Db, session_id: UUID, document_ids: list[UUID] | None = None) -> None:
+    # Release the SQLite connection before waiting on network I/O. Recheck on write.
+    with db.begin():
+        check_scope(db, session_id, document_ids)
+
+
+async def search(
+    kind: str, params: SearchInput, db: Db, index: Index, providers: Providers
+) -> SearchOutput:
+    await run_in_threadpool(preflight, db, params.session_id)
+    limit = min(params.limit or 20, index.settings.search_max_results)
+    hits, statuses = await providers.gather(params.query, [kind], limit)
+    sources = await run_in_threadpool(save_sources, db, index, params.session_id, hits)
+    return SearchOutput(sources=sources, providers=statuses)
+
+
+@router.post("/search/web")
+async def web(params: SearchInput, db: Db, index: Index, providers: Providers) -> SearchOutput:
+    return await search("web", params, db, index, providers)
+
+
+@router.post("/search/academic")
+async def academic(params: SearchInput, db: Db, index: Index, providers: Providers) -> SearchOutput:
+    return await search("academic", params, db, index, providers)
+
+
+@router.post("/documents", response_model=DocumentView, status_code=201)
+def upload(file: UploadFile, db: Db, index: Index, response: Response) -> Document:
+    filename, data, digest = read_pdf(file, index.settings)
+    with index.lock:
+        existing = db.scalar(select(Document).where(Document.sha256 == digest))
+        if existing:
+            response.status_code = 200
+            return existing
+        item = parse_pdf(filename, data, digest, index.settings)
+        db.add(item)
+        db.flush()
+        if item.status == DocumentStatus.ready:
+            try:
+                index.ensure(item)
+                db.commit()
+            except Exception:
+                db.rollback()
+                index.delete("document_id", item.id)
+                raise
+        else:
+            db.commit()
+        return item
+
+
+@router.get("/documents", response_model=list[DocumentView])
+def documents(db: Db) -> list[Document]:
+    return list(db.scalars(select(Document).order_by(Document.created_at.desc())))
+
+
+@router.get("/documents/{document_id}", response_model=DocumentView)
+def document(document_id: UUID, db: Db) -> Document:
+    item = db.get(Document, document_id)
+    if item is None:
+        raise HTTPException(404, "Document not found")
+    return item
+
+
+@router.delete("/documents/{document_id}", status_code=204)
+def delete_document(document_id: UUID, db: Db, index: Index) -> Response:
+    with index.lock:
+        item = document(document_id, db)
+        index.delete("document_id", document_id)
+        db.execute(delete(Source).where(Source.document_id == document_id))
+        db.delete(item)
+        db.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/research/sessions/{session_id}/sources/{source_id}", status_code=204)
+def delete_source(session_id: UUID, source_id: UUID, db: Db, index: Index) -> Response:
+    with index.lock:
+        source = db.get(Source, source_id)
+        if source is None or source.session_id != session_id:
+            raise HTTPException(404, "Source not found")
+        index.delete("source_id", source_id)
+        db.delete(source)
+        db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/retrieval/search")
+def semantic(params: SemanticInput, db: Db, index: Index) -> RetrievalOutput:
+    return retrieve(db, index, params, params.session_id)
+
+
+@router.post("/research/sessions/{session_id}/evidence")
+async def evidence(
+    session_id: UUID, params: RetrievalInput, db: Db, index: Index, providers: Providers
+) -> RetrievalOutput:
+    await run_in_threadpool(preflight, db, session_id, params.document_ids)
+    hits, statuses = await providers.gather(
+        params.query, params.source_types, index.settings.search_max_results
+    )
+    return await run_in_threadpool(retrieve, db, index, params, session_id, hits, statuses)
+
+
+@router.get("/retrieval/config")
+def retrieval_config(index: Index) -> RetrievalConfig:
+    return RetrievalConfig(
+        embedding_provider=index.settings.embedding_provider, max_pdf_mb=index.settings.max_pdf_mb
+    )

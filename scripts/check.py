@@ -18,7 +18,15 @@ def main() -> None:
         raise SystemExit("Install Node.js with npm first.")
     with TemporaryDirectory() as directory:
         database = Path(directory) / "check.db"
-        env = dict(os.environ, DATABASE_URL=f"sqlite:///{database}", LLM_PROVIDER="mock")
+        env = dict(
+            os.environ,
+            DATABASE_URL=f"sqlite:///{database}",
+            LLM_PROVIDER="mock",
+            EMBEDDING_PROVIDER="mock",
+            WEB_PROVIDER="mock",
+            ACADEMIC_PROVIDER="mock",
+            QDRANT_PATH=str(Path(directory) / "vectors"),
+        )
         for args in [
             ["ruff", "check", ".", "../../scripts"],
             ["ruff", "format", "--check", ".", "../../scripts"],

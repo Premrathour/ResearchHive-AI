@@ -31,6 +31,7 @@ export async function request<T>(
       "Cannot reach the API. Check your connection and try again.",
     );
   });
+  if (response.status === 204) return undefined as T;
   const body = await response.json().catch(() => null);
   if (!response.ok || body === null) {
     throw new Error(

@@ -48,3 +48,79 @@ Expect 404 for an unknown UUID, 409 for editing a non-pending session,
 422 for invalid data or malformed IDs, 503 on failed database readiness and
 500 for an unexpected failure. Match `X-Request-ID` to JSON logs. Health
 does not call any LLM.
+
+## Retrieval
+
+All routes use the same `/api/v1` prefix. Uploads use multipart form data.
+The remaining POST operations use JSON.
+
+| Method and relative path | Behavior |
+| --- | --- |
+| POST `/search/web` | Run the configured web provider and save normalized session sources |
+| POST `/search/academic` | Run configured academic providers and save papers |
+| POST `/documents` | Multipart field `file`, PDF name and MIME type. 201 new, 200 duplicate |
+| GET `/documents` | Metadata list, newest first |
+| GET `/documents/{document_id}` | Metadata including status and OCR pages |
+| DELETE `/documents/{document_id}` | Remove PDF, references and vectors. 204 |
+| DELETE `/research/sessions/{session_id}/sources/{source_id}` | Remove a session source. 204 |
+| GET `/retrieval/config` | Active embedding provider and PDF size limit |
+| POST `/retrieval/search` | Search local documents and saved sources without network access |
+| POST `/research/sessions/{session_id}/evidence` | Fetch configured providers, index available sources and return ranked passages |
+
+### Search providers
+
+Send `session_id`, `query` and optional `limit` (1–20, capped by
+`SEARCH_MAX_RESULTS`). Queries are trimmed and whitespace normalized.
+Tavily receives up to 400 characters. arXiv receives up to 24 quoted terms.
+Results contain `sources` and a `providers` status map. Each source has
+`id`, `session_id`, `title`, `url`, `excerpt`, `source_type`, `provider`,
+`retrieved_at`, `score` and `details`. Paper details include available
+authors, year, DOI, citations and category. The excerpt holds the abstract.
+
+Inspect provider status even on HTTP 200. A partial response keeps usable data.
+Statuses include `ok`, `mock`, `missing_or_invalid_key`, `authentication`,
+`rate_limited`, `timeout`, `network`, `invalid_response`, `rejected`,
+`response_too_large` and `unavailable`. The default mock has no fixtures.
+
+### Local and combined retrieval
+
+```json
+{
+  "query": "grid storage",
+  "source_types": ["pdf"],
+  "top_k": 5,
+  "min_similarity": 0.2
+}
+```
+
+- Only `query` is required. Filters default to all types (`pdf`, `web`,
+  `academic`). Top-k accepts 1–50 and similarity accepts −1 to 1.
+- For local search, optionally include `session_id`. Without a session,
+  search covers the PDF library. With a session, only its saved sources and
+  explicitly selected PDFs are eligible. Pass `document_ids` as up to 100 UUIDs.
+  An empty list excludes PDFs. Missing selected IDs return 404.
+- The combined endpoint takes the session UUID in the path. It also queries
+  online providers for requested web and academic types when configured.
+  Use `source_types: ["pdf"]` for document-only research.
+- Responses contain `providers`, `embedding_provider`, `insufficient_evidence`
+  and `evidence`. Each passage includes original text, cosine similarity, title,
+  URL if available, provider, retrieval time, details, source type and ID,
+  session ID, document ID, 1-based page number, 0-based page chunk index and
+  stable chunk ID. In library-only searches the PDF source ID is the document ID.
+  In a session it references an actual session-owned source.
+- `insufficient_evidence: true` means no eligible passage cleared the threshold.
+  Index or encoder unavailability returns 503. Missing BGE weights never select mock mode.
+
+### PDF example in PowerShell
+
+```powershell
+$api = "http://127.0.0.1:8000/api/v1"
+$pdf = curl.exe -fsS -F "file=@paper.pdf;type=application/pdf" "$api/documents" | ConvertFrom-Json
+$body = @{ query = "grid storage"; document_ids = @($pdf.id) } | ConvertTo-Json
+Invoke-RestMethod -Method Post "$api/retrieval/search" -ContentType "application/json" -Body $body
+```
+
+Processing completes within the upload request. Status is `ready`, `empty`
+or `needs_ocr`. Mixed PDFs expose `ocr_pages` alongside searchable text.
+Upload errors include 411 for missing Content-Length, 413 for oversized files,
+415 for invalid type, and 422 for invalid, encrypted or over-budget PDFs.

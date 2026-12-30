@@ -15,6 +15,10 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from app.config import Settings
 from app.database import create_db
+from app.rag.embeddings import IndexUnavailable
+from app.rag.index import VectorIndex
+from app.rag.providers import SearchProviders
+from app.rag.routes import router as knowledge
 from app.routes import router, sessions
 from app.schemas import ErrorDetail, ErrorResponse
 
@@ -36,9 +40,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.engine = create_db(settings.database_url)
+        app.state.index = VectorIndex(settings)
+        app.state.providers = SearchProviders(settings)
         try:
             yield
         finally:
+            app.state.index.close()
             app.state.engine.dispose()
 
     app = FastAPI(title="ResearchHive AI", version="0.1.0", lifespan=lifespan)
@@ -50,7 +57,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request_id = str(uuid4())
         fields = {"request_id": request_id, "method": request.method}
         try:
-            response = await call_next(request)
+            if request.method == "POST" and request.url.path.rstrip("/") == "/api/v1/documents":
+                length = request.headers.get("content-length", "")
+                if not length.isdecimal():
+                    response = error(411, "length_required", "Content-Length required")
+                elif int(length) > settings.max_pdf_mb * 1024**2 + 65536:
+                    response = error(413, "too_large", "PDF exceeds the upload limit")
+                else:
+                    response = await call_next(request)
+            else:
+                response = await call_next(request)
         except Exception as exc:
             # SQLAlchemy exceptions can contain bound parameters, including private questions.
             fields["exception"] = type(exc).__name__
@@ -67,6 +83,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Request-ID"] = request_id
         response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.exception_handler(IndexUnavailable)
+    async def index_failure(_: Request, exc: IndexUnavailable) -> JSONResponse:
+        return error(503, "index_unavailable", str(exc))
 
     @app.exception_handler(HTTPException)
     async def handle_http(_: Request, exc: HTTPException) -> JSONResponse:
@@ -88,6 +108,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Content-Type"],
     )
     app.include_router(router)
+    app.include_router(knowledge)
     app.include_router(
         sessions,
         prefix="/api/v1",

@@ -3,11 +3,15 @@ name = "researchhive-api"
 version = "0.1.0"
 requires-python = ">=3.11,<3.12"
 dependencies = [
-    "alembic>=1.16,<2",
+    "alembic>=1.20,<2",
+    "defusedxml>=0.7",
     "fastapi>=0.121,<1",
     "httpx>=0.28,<0.29",
     "pydantic>=2.11,<3",
     "pydantic-settings>=2.10,<3",
+    "pymupdf>=1.26,<2",
+    "python-multipart>=0.0.20",
+    "qdrant-client>=1.15,<2",
     "sqlalchemy>=2.0.41,<2.1",
     "uvicorn>=0.35,<1",
 ]
@@ -31,3 +35,14 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[project.optional-dependencies]
+bge = ["sentence-transformers>=5.1,<6", "torch>=2.8,<2.13"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
