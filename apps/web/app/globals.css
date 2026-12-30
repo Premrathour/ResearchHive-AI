@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #fdfcf9;
+  --sidebar: #f7f6f2;
+  --foreground: #232320;
+  --card: #fff;
+  --muted: #f5f4f0;
+  --muted-foreground: #706f68;
+  --border: #e6e4dd;
+  --primary: #252522;
+  --primary-foreground: white;
+  --active: #ffedbf;
+  --active-foreground: #473410;
+  --gold: #d89008;
+}
+
+.dark {
+  --background: #191a1c;
+  --sidebar: #141517;
+  --foreground: #f4f2eb;
+  --card: #242528;
+  --muted: #303134;
+  --muted-foreground: #b4b3af;
+  --border: #393b3c;
+  --primary: #ffca57;
+  --primary-foreground: #201a0e;
+  --active: #473922;
+  --active-foreground: #ffda8c;
+  --gold: #ffca57;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", Arial, sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-sidebar: var(--sidebar);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  button:not(:disabled),
+  label:has(input[type="radio"]) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+  }
+  svg.lucide {
+    stroke-width: 1.8;
+  }
+}
+
+.nav-link {
+  @apply flex items-center gap-3 rounded-[10px] px-3 py-3 text-sm font-medium text-foreground/80 hover:bg-foreground/5;
+}
+
+.nav-link[aria-current] {
+  color: var(--active-foreground);
+  background: var(--active);
+  font-weight: 600;
+}
+
+.home {
+  padding-top: clamp(2rem, 8vh, 7rem);
+}
+.landscape {
+  width: min(85%, 620px);
+  aspect-ratio: 4.6;
+  margin-bottom: 1.65rem;
+  background: center / cover no-repeat url("/valley.webp");
+  mix-blend-mode: multiply;
+}
+.dark .landscape {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+.composer {
+  border-color: color-mix(in srgb, var(--foreground) 15%, var(--card));
+  box-shadow:
+    0 2px 4px #30201306,
+    0 8px 28px -8px #30201315;
+}
+.composer:focus-within {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 3px #eda82a1f,
+    0 6px 24px -6px #30201310;
+}
+.mode-choice {
+  @apply flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium text-muted-foreground capitalize transition-colors hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-sm;
+}
+.mode-choice:has(:focus-visible) {
+  outline: 2px solid var(--gold);
+}
+.mode-choice:has(:checked) svg {
+  color: var(--gold);
+  fill: color-mix(in srgb, var(--gold) 18%, transparent);
+}
+.page {
+  @apply mx-auto w-full max-w-[806px] py-10 sm:py-16;
+}
+.page h1 {
+  @apply font-serif text-4xl tracking-tight;
+}
+.panel {
+  @apply mt-6 rounded-2xl border bg-card p-5 sm:p-7;
+}
+
+@media (max-width: 640px) {
+  .landscape {
+    width: 100%;
+    margin-bottom: 1.25rem;
+  }
+  .home {
+    padding-top: 2.25rem;
+  }
+}
+@media (max-height: 820px) {
+  .home {
+    padding-top: 2rem;
+  }
+  .landscape {
+    max-width: 535px;
+    margin-bottom: 1.25rem;
+  }
+}
