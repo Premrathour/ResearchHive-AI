@@ -64,6 +64,62 @@ ESLint 9 compatibility and do not yet declare ESLint 10 support.
 - Tested on Linux. Windows instructions remain unexecuted. OCR, multi-process
   Qdrant access, authentication and public hosting remain out of scope.
 
+## Day 2 amendment — Zero-cost local-first architecture
+
+- Default model provider is loopback Ollama with Qwen 2.5 3B or optional 7B.
+  The offline PDF answer API requires Ollama plus cached CPU BGE. The default
+  lightweight library still labels keyword hashing as mock. Offline mode blocks
+  web and academic requests. No real provider silently falls back to fixtures.
+- Keyless online defaults are DDGS 9.16.3 and parallel arXiv/Crossref. Existing
+  Tavily, OpenAlex and OpenAI-compatible adapters are optional, free use only.
+- 68 tests passed including 11 new local-first cases. Ruff, migration check,
+  mock LLM smoke, ESLint, TypeScript and Next production build passed.
+  External search and Ollama traffic were simulated. Real local inference
+  remains unverified because this environment lacks Ollama and pretrained
+  weights. No paid calls, model downloads or CUDA installation.
+- The Ollama Windows list omits the RX 7600S. Verify actual offload on the
+  target laptop with `ollama ps`. See README for installation and CPU fallback.
+- Future phases must keep all core features free and avoid hosted LangSmith.
+
+## Focused Ollama verification
+
+- Laptop (owner verified) — Qwen 2.5 3B, 100% GPU, 2.2 GB loaded,
+  4,096-token context. Direct generation and GET /api/tags worked.
+- Cloud backend — GET /api/v1/config returned ollama and qwen2.5:3b.
+  The factory selected OllamaProvider with no API key and the loopback
+  URL http://localhost:11434. No external LLM credentials or charges are required.
+- One live generate_text call and one live generate_json call with Greeting
+  were attempted with retries disabled. Both raised network errors before
+  inference. Cloud localhost refused the tags request and cannot reach the
+  laptop daemon. No fallback, installation or download occurred.
+- Six focused configuration and mocked provider tests passed, four unrelated
+  tests deselected. No adapter defect identified. Day 3 planning can proceed,
+  but live backend generation and schema validation remain unconfirmed.
+
+Run in PowerShell from apps/api on the Ollama laptop with this adapter installed.
+
+```powershell
+@'
+import asyncio
+from app.config import Settings
+from app.llm import OllamaProvider, get_provider
+from app.llm.smoke import Greeting
+
+async def verify():
+    cfg = Settings(llm_max_retries=0, llm_api_key=None)
+    provider = get_provider(cfg)
+    assert isinstance(provider, OllamaProvider) and cfg.llm_model == "qwen2.5:3b"
+    text = await provider.generate_text("Reply with only the word ready.")
+    assert text.strip()
+    print(text)
+    result = await provider.generate_json("Return JSON with message set to ready.", Greeting)
+    assert result.output.message == "ready"
+    print(result.model_dump_json())
+
+asyncio.run(verify())
+'@ | .\.venv\Scripts\python.exe -
+```
+
 ## Next — Day 3, awaiting approval
 
 Connect bounded LangGraph planning and parallel research to the session

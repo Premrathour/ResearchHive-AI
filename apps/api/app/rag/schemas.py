@@ -103,3 +103,12 @@ class RetrievalOutput(BaseModel):
 class RetrievalConfig(BaseModel):
     embedding_provider: Literal["mock", "bge"]
     max_pdf_mb: int
+
+
+class OfflineQuestion(QueryInput):
+    document_ids: list[UUID] = Field(min_length=1, max_length=100)
+
+
+class OfflineAnswer(RetrievalOutput):
+    answer: str | None
+    llm_model: str

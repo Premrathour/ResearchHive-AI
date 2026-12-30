@@ -12,7 +12,7 @@ class Usage(BaseModel):
 
 
 class Generation(BaseModel, Generic[T]):
-    provider: Literal["mock", "openai"]
+    provider: Literal["mock", "ollama", "openai"]
     model: str
     output: T
     usage: Usage | None = None
@@ -25,5 +25,10 @@ class ProviderError(Exception):
         super().__init__(f"LLM request failed ({code})")
 
 
+class TextOutput(BaseModel):
+    text: str
+
+
 class LLMProvider(Protocol):
+    async def generate_text(self, prompt: str) -> str: ...
     async def generate_json(self, prompt: str, schema: type[T]) -> Generation[T]: ...

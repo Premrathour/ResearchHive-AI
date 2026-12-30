@@ -20,6 +20,9 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch) -> None:
 def settings(tmp_path: Path) -> Settings:
     settings = Settings(
         _env_file=None,
+        llm_provider="mock",
+        academic_provider="mock",
+        web_provider="mock",
         qdrant_path=tmp_path / "vectors",
         database_url=f"sqlite:///{tmp_path / 'test.db'}",
     )

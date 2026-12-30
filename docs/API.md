@@ -78,9 +78,9 @@ Results contain `sources` and a `providers` status map. Each source has
 authors, year, DOI, citations and category. The excerpt holds the abstract.
 
 Inspect provider status even on HTTP 200. A partial response keeps usable data.
-Statuses include `ok`, `mock`, `missing_or_invalid_key`, `authentication`,
+Statuses include `offline`, `no_results`, `ok`, `mock`, `missing_or_invalid_key`, `authentication`,
 `rate_limited`, `timeout`, `network`, `invalid_response`, `rejected`,
-`response_too_large` and `unavailable`. The default mock has no fixtures.
+`response_too_large` and `unavailable`. The explicit mock has no fixtures.
 
 ### Local and combined retrieval
 
@@ -124,3 +124,16 @@ Processing completes within the upload request. Status is `ready`, `empty`
 or `needs_ocr`. Mixed PDFs expose `ocr_pages` alongside searchable text.
 Upload errors include 411 for missing Content-Length, 413 for oversized files,
 415 for invalid type, and 422 for invalid, encrypted or over-budget PDFs.
+
+### Offline document question
+
+`POST /api/v1/retrieval/offline` accepts `query` and 1–100 `document_ids`.
+It retrieves up to three PDF passages, then sends bounded excerpts to local
+Ollama. Returns the retrieval fields plus `llm_model` and `answer`. A null
+answer means no passage passed the threshold. Responses are unverified.
+A 409 indicates the required Ollama/BGE configuration is missing. A 503
+indicates an unavailable index, model or local inference failure.
+
+Default internet providers are DDGS and arXiv plus Crossref. With
+`OFFLINE_MODE=true` each requested internet provider returns status `offline`.
+The local search and offline answer routes never call internet providers.

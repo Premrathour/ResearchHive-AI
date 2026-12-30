@@ -61,7 +61,7 @@ class BGEEncoder:
 
             model = SentenceTransformer(
                 self.settings.embedding_model,
-                device="cpu",
+                device=self.settings.embedding_device,
                 local_files_only=True,
                 trust_remote_code=False,
                 model_kwargs={"use_safetensors": True},

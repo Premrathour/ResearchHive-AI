@@ -9,6 +9,9 @@ class MockProvider:
     def __init__(self, fixture: dict[str, object] | None = None):
         self.fixture = fixture if fixture is not None else {"message": "mock"}
 
+    async def generate_text(self, prompt: str) -> str:
+        return "mock"
+
     async def generate_json(self, prompt: str, schema: type[T]) -> Generation[T]:
         try:
             output = schema.model_validate(self.fixture)

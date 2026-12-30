@@ -12,11 +12,8 @@ from pydantic import SecretStr
 
 from app.config import Settings
 from app.rag.chunks import clean
-from app.rag.search import Hit, arxiv, deduplicate, openalex, tavily
-
-
-class SearchFailure(Exception):
-    """Only public failure codes cross the API boundary."""
+from app.rag.ddgs_search import DDGSSearch, SearchFailure
+from app.rag.search import Hit, arxiv, crossref, deduplicate, openalex, tavily
 
 
 class MockSearch:
@@ -43,9 +40,10 @@ class SearchProviders:
         self.locks = defaultdict(asyncio.Lock)
         self.next_allowed: dict[str, float] = {}
         self.mock = MockSearch()
+        self.ddgs = DDGSSearch(settings)
 
     async def _request(self, provider: str, method: str, url: str, **kwargs) -> bytes:
-        delay = {"arxiv": 3.1, "openalex": 0.12, "tavily": 0.25}[provider]
+        delay = {"crossref": 1.1, "arxiv": 3.1, "openalex": 0.12, "tavily": 0.25}[provider]
         timeout = self.settings.search_timeout_seconds
         async with httpx.AsyncClient(
             transport=self.transport, timeout=timeout, follow_redirects=False
@@ -91,6 +89,10 @@ class SearchProviders:
     async def search(self, name: str, query: str, limit: int) -> list[Hit]:
         query = clean(query)
         settings = self.settings
+        if settings.offline_mode:
+            raise SearchFailure("offline")
+        if name == "ddgs":
+            return await self.ddgs.search(query, limit)
         if name == "mock":
             return await self.mock.search(query, limit)
         try:
@@ -109,6 +111,15 @@ class SearchProviders:
                     },
                 )
                 hits = tavily(json.loads(body))
+            elif name == "crossref":
+                body = await self._request(
+                    name,
+                    "GET",
+                    "https://api.crossref.org/works",
+                    params={"query.bibliographic": query, "rows": limit},
+                    headers={"User-Agent": "ResearchHiveAI/0.2"},
+                )
+                hits = crossref(json.loads(body))
             elif name == "openalex":
                 body = await self._request(
                     name,
@@ -162,7 +173,9 @@ class SearchProviders:
             names.append(self.settings.web_provider)
         if "academic" in kinds:
             mode = self.settings.academic_provider
-            names.extend(["openalex", "arxiv"] if mode == "both" else [mode])
+            names.extend(
+                {"free": ["arxiv", "crossref"], "both": ["openalex", "arxiv"]}.get(mode, [mode])
+            )
         names = list(dict.fromkeys(names))
 
         async def run(name: str) -> tuple[list[Hit], str]:

@@ -25,7 +25,9 @@ export default function SettingsPage() {
               <dd>
                 {data.provider === "mock"
                   ? "Mock (offline)"
-                  : "OpenAI-compatible"}
+                  : data.provider === "ollama"
+                    ? "Ollama (local)"
+                    : "OpenAI-compatible"}
               </dd>
               <dt>Model</dt>
               <dd className="wrap-anywhere">{data.model}</dd>

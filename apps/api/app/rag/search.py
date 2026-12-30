@@ -209,3 +209,46 @@ def arxiv(xml: bytes) -> list[Hit]:
             )
         )
     return hits
+
+
+def crossref(data: dict) -> list[Hit]:
+    hits = []
+    for row in data["message"]["items"]:
+        if not isinstance(row, dict):
+            continue
+        title = string((row.get("title") or [""])[0])
+        identifier = doi(row.get("DOI"))
+        url = public_url(row.get("URL")) or (
+            public_url("https://doi.org/" + identifier) if identifier else None
+        )
+        if not title and not url:
+            continue
+        authors = []
+        for author in row.get("author") or []:
+            name = string(author.get("name")) or clean(
+                string(author.get("given")) + " " + string(author.get("family"))
+            )
+            if name:
+                authors.append(name)
+        date = row.get("published") or row.get("issued") or {}
+        parts = (date.get("date-parts") or [[]])[0]
+        paper = Paper(
+            authors=authors,
+            doi=identifier,
+            year=parts[0] if parts else None,
+            citations=row.get("is-referenced-by-count"),
+            category=string((row.get("subject") or [""])[0]) or None,
+        )
+        excerpt = clean(re.sub(r"<[^>]{1,500}>", " ", string(row.get("abstract"))))
+        hits.append(
+            Hit(
+                title=title or url,
+                url=url,
+                excerpt=excerpt[:16000],
+                paper=paper,
+                source_type="academic",
+                provider="crossref",
+                score=number(row.get("score")),
+            )
+        )
+    return hits

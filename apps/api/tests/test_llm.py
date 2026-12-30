@@ -30,7 +30,7 @@ def test_invalid_configuration(params: dict):
 
 
 def test_deterministic_mock():
-    provider = get_provider(Settings(_env_file=None))
+    provider = get_provider(Settings(_env_file=None, llm_provider="mock"))
     first = asyncio.run(provider.generate_json("hi", Greeting))
     assert first == asyncio.run(provider.generate_json("hi", Greeting))
     assert first.provider == "mock"

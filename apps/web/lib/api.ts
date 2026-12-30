@@ -10,7 +10,7 @@ export interface ResearchSession {
 }
 
 export interface Config {
-  provider: "mock" | "openai";
+  provider: "mock" | "ollama" | "openai";
   model: string;
   modes: Mode[];
 }

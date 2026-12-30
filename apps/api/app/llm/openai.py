@@ -4,7 +4,7 @@ import json
 import httpx
 
 from app.config import Settings
-from app.llm.base import Generation, ProviderError, T, Usage
+from app.llm.base import Generation, ProviderError, T, TextOutput, Usage
 
 
 class OpenAIProvider:
@@ -15,6 +15,9 @@ class OpenAIProvider:
             raise ProviderError("configuration")
         self.settings = settings
         self.transport = transport
+
+    async def generate_text(self, prompt: str) -> str:
+        return (await self.generate_json(prompt, TextOutput)).output.text
 
     async def generate_json(self, prompt: str, schema: type[T]) -> Generation[T]:
         settings = self.settings

@@ -8,14 +8,14 @@ flowchart LR
     ORM --> DB[(SQLite)]
     Alembic -->|schema changes| DB
     Smoke[Provider smoke CLI] --> Factory[Provider selection]
-    Factory -->|default| Mock[Deterministic fixture]
+    Factory -->|default| Local[Ollama on loopback]
+    Factory -->|tests| Mock[Deterministic fixture]
     Factory -->|explicit live opt-in| Live[OpenAI-compatible HTTP]
 ```
 
 Next.js serves the workspace. SWR fetches real history and health. A successful
 POST commits the session before returning its ID. The UI refreshes session lists
-and navigates to `/sessions/{id}`. No job is scheduled. The provider boundary is
-exercised independently of CRUD.
+and navigates to `/sessions/{id}`. No job is scheduled. Only explicit inference actions invoke a language model.
 
 FastAPI creates one engine per application lifespan. Each request gets a
 short-lived synchronous SQLAlchemy session. Sync routes run in FastAPI's thread
@@ -66,7 +66,7 @@ flowchart TD
     Hash --> Parse[PyMuPDF subprocess]
     Parse --> SQL[(SQLite documents and sources)]
     Query[Normalized question] --> Scope[Session and document selection]
-    Scope -->|Optional online research| Search[Tavily / OpenAlex / arXiv]
+    Scope -->|Optional online research| Search[DDGS / Crossref / arXiv or optional providers]
     Search --> Dedupe[Canonical URL, DOI and title matching]
     Dedupe --> SQL
     SQL --> Split[Page and paragraph aware chunks]
@@ -99,3 +99,15 @@ flowchart TD
   deduplicates normalized passages and orders ties by point ID.
 - Retrieval returns candidate evidence only. No LangGraph runs, claims,
   verdicts or agent events are generated.
+
+## Zero-cost operating modes
+
+- Offline PDF question → explicit document IDs → local SQLite and Qdrant →
+  CPU BGE → top passages → loopback Ollama → answer with original evidence.
+  Ollama HTTP requests ignore environment proxies and redirects. No tools
+  are available to the model. Treat output as unverified.
+- Online discovery → keyless DDGS or parallel arXiv and Crossref → existing
+  normalization, indexing and ranking. Provider errors remain visible.
+  OpenAlex and Tavily require explicit selection and free access.
+- All phases must run without cloud accounts or credits. Future orchestration
+  will use local LangGraph without hosted LangSmith tracing.

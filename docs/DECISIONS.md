@@ -31,7 +31,7 @@
   PyMuPDF process runs with isolated Python imports, a minimal environment,
   a 20-second timeout and a Linux memory limit. This reduces risk but is not
   an OS security sandbox. Scans require a future OCR stage.
-- **Bounded provider access.** Concurrent provider requests use fixed HTTPS
+- **Bounded provider access.** Direct HTTPX provider requests use fixed HTTPS
   destinations, no redirects, per-provider locks, bounded retries, a 5 MB
   response limit and Retry-After handling. arXiv requests are serialized with
   a 3.1-second gap. Results are interleaved by rank because provider relevance
@@ -51,3 +51,20 @@
   include a background cleanup worker.
 - **Ranking.** Cosine search, a threshold and exact normalized-text deduplication
   keep latency and dependencies low. A future evaluation must justify a reranker.
+
+## Zero-cost policy for all phases
+
+Ollama runs Qwen 2.5 locally with a small 3B default. Its JSON schema format
+is validated again with Pydantic. The adapter retries transient errors only.
+A missing model or malformed reply never activates a mock. Local execution
+trades hosted fees for memory and CPU time. The RX 7600S needs on-device
+verification. BGE stays on CPU.
+
+DDGS 9.16.3 uses its synchronous text API in a worker thread with a fixed
+DuckDuckGo backend, bounded timeouts, serialized calls, two-second spacing,
+a 120-second block cooldown and a five-minute in-memory cache of up to 128
+queries. Unofficial access can fail. Do not bypass blocks or usage terms.
+Crossref and arXiv require no key. Retain successful results when one fails.
+Only optional free endpoints are permitted. Do not enable paid fallback,
+hosted telemetry or mandatory account integrations. Follow PyMuPDF AGPL
+terms for free use and review licensing before distribution.

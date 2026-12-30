@@ -62,7 +62,7 @@ class Health(BaseModel):
 
 
 class PublicConfig(BaseModel):
-    provider: Literal["mock", "openai"]
+    provider: Literal["mock", "ollama", "openai"]
     model: str
     modes: list[Mode]
 

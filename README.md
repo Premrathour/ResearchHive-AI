@@ -16,7 +16,11 @@ winget install --id OpenJS.NodeJS.LTS -e
 winget install --id astral-sh.uv -e
 ```
 
-The API uses Python 3.11. No GPU, Docker or API key is needed.
+The API uses Python 3.11. The default research stack needs no API key,
+billing account, credit card, ChatGPT subscription, hosted database or GPU.
+Use local models for inference. No model downloads occur during normal startup.
+Existing Day 2 users should merge the new values from `.env.example` into
+their root `.env`. Existing environment variables override the defaults.
 
 ```powershell
 uv python install 3.11
@@ -51,7 +55,7 @@ There is no authentication or tenant isolation.
 ## Verify
 
 1. Check that the header says **Backend connected**. In Settings confirm
-   that the provider is Mock.
+   that the configured provider is Ollama. This label does not test the daemon.
 2. Pick an example or type a question, select Deep and click **Create session**.
    Check the saved question, mode and Pending status.
 3. Stop and restart the API using the same command. Reload Research History
@@ -77,14 +81,10 @@ The default database is `apps/api/researchhive.db`. Back it up before schema
 changes. Run `uv run --locked alembic upgrade head` from `apps/api` after
 pulling new migrations.
 
-- Keep `LLM_PROVIDER=mock` for deterministic offline responses. From `apps/api`
-  run `uv run --locked python -m app.llm.smoke`.
-- For an OpenAI-compatible Chat Completions endpoint supporting JSON mode,
-  set `LLM_PROVIDER=openai`, `LLM_BASE_URL` (including the API version),
-  `LLM_MODEL` and `LLM_API_KEY` on the API server only. Never commit credentials.
-  Only after approving potential charges, run
-  `uv run --locked python -m app.llm.smoke --allow-live`. A missing key
-  prevents startup in openai mode. Errors never trigger a mock fallback.
+- The default LLM is Ollama at `http://localhost:11434`. Select
+  `LLM_PROVIDER=mock` only for explicit fixtures. An optional OpenAI-compatible
+  adapter needs `LLM_PROVIDER=openai`, `LLM_BASE_URL`, `LLM_MODEL` and
+  `LLM_API_KEY`. Use only a zero-cost endpoint. It is disabled in offline mode.
 - `CORS_ORIGINS` is a JSON list of exact origins. Next.js forwards `/api/v1`
   to the local API. No credential belongs in frontend environment variables.
 
@@ -105,8 +105,7 @@ and apply migrations. Keep an existing `.env` and merge the new settings from
 
 Default embeddings use **mock keyword hashing**. They demonstrate retrieval
 mechanics and can collide. A score is cosine similarity, never a probability
-or a claim verification verdict. The UI labels mock results. Both search
-providers default to empty offline fixtures. No sample citations are generated.
+or a claim verification verdict. The UI labels mock results. Explicit mock web and academic providers return no fixtures by default. No sample citations are generated.
 
 ### Optional CPU semantic search
 
@@ -136,19 +135,24 @@ first relevant search. No CUDA installation or Qdrant server is required.
 
 ### Optional online research
 
-Set provider names and credentials in the root `.env`, then restart FastAPI.
-Only opt in after reviewing quotas and charges. A search sends the query to
+Internet access is required for new external searches. With `OFFLINE_MODE=false`,
+the web and academic search APIs and combined evidence endpoint can send your
+query online. DDGS is unofficial. Respect search engine terms and restrictions.
+Rate limits, CAPTCHAs or changes in result markup can interrupt it.
+Only use optional providers when access is free and no paid credits are needed. A search sends the query to
 the selected providers. PDF bytes stay local.
 
 | Setting | Use |
 | --- | --- |
+| `WEB_PROVIDER=ddgs` | Default keyless web search using DuckDuckGo |
+| `ACADEMIC_PROVIDER=free` | Default keyless arXiv and Crossref. Use `crossref` for Crossref alone |
 | `WEB_PROVIDER=tavily` | Set `TAVILY_API_KEY` and choose `TAVILY_DEPTH=basic` or `advanced` |
 | `ACADEMIC_PROVIDER=openalex` | Set `OPENALEX_API_KEY` for the Works API |
 | `ACADEMIC_PROVIDER=arxiv` | No key. Set `ARXIV_CONTACT` to a contact email for the user agent |
-| `ACADEMIC_PROVIDER=both` | Enable both academic providers |
+| `ACADEMIC_PROVIDER=both` | OpenAlex and arXiv |
 | `SEARCH_MAX_RESULTS`, `SEARCH_TIMEOUT_SECONDS`, `SEARCH_MAX_RETRIES` | Default 5 results, 12 seconds per attempt and 2 retries |
 
-Outbound hostnames are `api.tavily.com`, `api.openalex.org` and
+Online search hosts include `html.duckduckgo.com`, `api.crossref.org`, `api.tavily.com`, `api.openalex.org` and
 `export.arxiv.org`. Keep provider HTTP debug logs disabled to protect
 query parameters. See [.env.example](.env.example) for the full settings.
 
@@ -161,3 +165,70 @@ query parameters. See [.env.example](.env.example) for the full settings.
 | `scripts/check.py` | Cross-platform verification |
 | `ml/evaluation` | Reserved for future evaluations |
 | `docs` | [Architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [decisions](docs/DECISIONS.md), [progress](docs/PROGRESS.md) |
+
+## Offline document research on Windows
+
+Install Ollama and cache the models once while online. The following commands
+are opt-in downloads. The 3B model takes roughly 2 GB and the optional 7B
+roughly 5 GB of disk space. Start with 3B.
+
+```powershell
+winget install --exact --id Ollama.Ollama
+[Environment]::SetEnvironmentVariable("OLLAMA_NO_CLOUD", "1", "User")
+```
+
+Quit Ollama from the system tray, reopen PowerShell and start the local
+server if the Windows app is not running it. Run only one server.
+
+```powershell
+$env:OLLAMA_NO_CLOUD = "1"
+ollama serve
+```
+
+In a second PowerShell terminal at the repository root, follow the
+[CPU setup](#optional-cpu-semantic-search) through the BGE smoke test.
+Then run the following with the previous FastAPI process stopped.
+
+```powershell
+ollama pull qwen2.5:3b
+cd apps\api
+$env:OFFLINE_MODE = "true"
+$env:HF_HUB_OFFLINE = "1"
+$env:EMBEDDING_PROVIDER = "bge"
+$env:LLM_PROVIDER = "ollama"
+$env:LLM_MODEL = "qwen2.5:3b"
+uv run --locked --extra bge python -m app.llm.smoke
+ollama ps
+uv run --locked --extra bge uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+For persistent settings copy the application variables into the root `.env`.
+Keep `HF_HUB_OFFLINE` in the shell. To try 7B, first run
+`ollama pull qwen2.5:7b` while online and change `LLM_MODEL` accordingly.
+Use only free local models. Review model-specific license terms before redistribution.
+
+**Hardware check.** The [Ollama Windows support table](https://docs.ollama.com/gpu)
+lists RX 7600 and 7600 XT. It does not explicitly list the laptop RX 7600S.
+Vulkan may provide acceleration with compatible drivers. Run `ollama ps`
+immediately after inference and inspect PROCESSOR for CPU, GPU or mixed
+offload. If detection fails, set `OLLAMA_CPU_ONLY=true` in `.env` and restart
+FastAPI to request zero GPU layers. CPU inference can be slow on the Ryzen 7
+7435HS, particularly with 7B. Reduce output length or adjust the timeout.
+BGE always runs on CPU. CUDA is unnecessary.
+
+After caching dependencies, use the production build (`npm.cmd --prefix apps/web
+run build` then `npm.cmd --prefix apps/web start`). Disconnect the internet,
+upload a PDF in Knowledge Base and use the local API for a single answer.
+Replace the query with words from your file. The example selects the latest PDF.
+
+```powershell
+$api = "http://127.0.0.1:8000/api/v1"
+$files = Invoke-RestMethod "$api/documents"
+$body = @{ query = "What does this say about storage?"; document_ids = @($files[0].id) } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "$api/retrieval/offline" -ContentType "application/json" -Body $body
+```
+
+`OFFLINE_MODE=true` blocks internet search even for combined evidence requests.
+The offline answer route always uses local services. No agents or reports run.
+PyMuPDF is dual-licensed. Follow [AGPL obligations](https://pymupdf.readthedocs.io/en/latest/about.html#license)
+for the free path and assess compatibility before sharing or serving the app.

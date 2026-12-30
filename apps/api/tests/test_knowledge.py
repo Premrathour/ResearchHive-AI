@@ -191,3 +191,30 @@ def test_batched_index_and_top_k(client, settings, monkeypatch):
     assert lengths == [2, 2]
     assert client.delete(DOCS + "/" + item["id"]).status_code == 204
     assert index._client.count(index.name).count == 0
+
+
+def test_offline_answer(client, settings, monkeypatch):
+    from app.llm.base import ProviderError
+    from app.llm.ollama import OllamaProvider
+
+    calls = []
+
+    async def generate(self, prompt):
+        calls.append(prompt)
+        if len(calls) > 1:
+            raise ProviderError("network")
+        return "Fixture answer"
+
+    row = upload(client, pdf("Solar cell efficiency")).json()
+    body = {"query": "Solar", "document_ids": [row["id"]]}
+    path = "/api/v1/retrieval/offline"
+    assert client.post(path, json=body).status_code == 409
+    # Retain the mock encoder created at startup, intercept only the local LLM boundary.
+    settings.offline_mode = True
+    settings.llm_provider = "ollama"
+    settings.embedding_provider = "bge"
+    monkeypatch.setattr(OllamaProvider, "generate_text", generate)
+    reply = client.post(path, json=body).json()
+    assert reply["answer"] == "Fixture answer" and reply["evidence"][0]["page_number"] == 1
+    assert "Solar cell efficiency" in calls[0]
+    assert client.post(path, json=body).status_code == 503

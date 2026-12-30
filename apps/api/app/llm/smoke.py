@@ -17,7 +17,7 @@ async def main() -> None:
     parser.add_argument("--allow-live", action="store_true", help="Permit a potentially paid call")
     args = parser.parse_args()
     settings = Settings()
-    if settings.llm_provider != "mock" and not args.allow_live:
+    if settings.llm_provider == "openai" and not args.allow_live:
         parser.error("Live inference requires explicit approval with --allow-live")
     try:
         result = await get_provider(settings).generate_json("Say hello.", Greeting)

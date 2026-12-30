@@ -16,24 +16,28 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///researchhive.db"
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
-    llm_provider: Literal["mock", "openai"] = "mock"
+    offline_mode: bool = False
+    ollama_base_url: HttpUrl = HttpUrl("http://localhost:11434")
+    ollama_cpu_only: bool = False
+    llm_provider: Literal["mock", "ollama", "openai"] = "ollama"
     llm_base_url: HttpUrl = HttpUrl("https://api.openai.com/v1")
-    llm_model: str = Field(default="gpt-4o-mini", min_length=1, max_length=128, pattern=r"^\S+$")
+    llm_model: str = Field(default="qwen2.5:3b", min_length=1, max_length=128, pattern=r"^\S+$")
     llm_api_key: SecretStr | None = None
-    llm_timeout_seconds: float = Field(15, gt=0, le=120)
+    llm_timeout_seconds: float = Field(90, gt=0, le=120)
     llm_max_retries: int = Field(2, ge=0, le=4)
     llm_max_tokens: int = Field(512, ge=1, le=8192)
 
-    web_provider: Literal["mock", "tavily"] = "mock"
+    web_provider: Literal["mock", "ddgs", "tavily"] = "ddgs"
     tavily_api_key: SecretStr | None = None
     tavily_depth: Literal["basic", "advanced"] = "basic"
-    academic_provider: Literal["mock", "arxiv", "openalex", "both"] = "mock"
+    academic_provider: Literal["mock", "arxiv", "crossref", "free", "openalex", "both"] = "free"
     openalex_api_key: SecretStr | None = None
     arxiv_contact: str = Field("", max_length=200, pattern=r"^[ -~]*$")
     search_max_results: int = Field(5, ge=1, le=20)
     search_timeout_seconds: float = Field(12, gt=0, le=60)
     search_max_retries: int = Field(2, ge=0, le=3)
     embedding_provider: Literal["mock", "bge"] = "mock"
+    embedding_device: Literal["cpu"] = "cpu"
     embedding_model: Literal["BAAI/bge-small-en-v1.5"] = "BAAI/bge-small-en-v1.5"
     embedding_batch_size: int = Field(16, ge=1, le=128)
     qdrant_path: Path = Path(".data/qdrant")
@@ -80,6 +84,20 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_provider(self) -> "Settings":
+        local = self.ollama_base_url
+        if (
+            local.host not in {"localhost", "127.0.0.1", "[::1]"}
+            or local.username
+            or local.password
+            or local.query
+            or local.fragment
+            or local.path != "/"
+        ):
+            raise ValueError("OLLAMA_BASE_URL must be a loopback origin")
+        if self.llm_provider == "ollama" and self.llm_model not in {"qwen2.5:3b", "qwen2.5:7b"}:
+            raise ValueError("Choose a local Qwen 2.5 model (3b or 7b)")
+        if self.offline_mode and self.llm_provider == "openai":
+            raise ValueError("Offline mode requires Ollama or mock")
         url = self.llm_base_url
         if url.username or url.password or url.query or url.fragment:
             raise ValueError("LLM_BASE_URL must not contain credentials, query or fragment")
