@@ -26,6 +26,7 @@ class Status(StrEnum):
     running = "running"
     completed = "completed"
     failed = "failed"
+    cancelled = "cancelled"
 
 
 class Verdict(StrEnum):
@@ -33,6 +34,7 @@ class Verdict(StrEnum):
     supported = "supported"
     contradicted = "contradicted"
     disputed = "disputed"
+    insufficient_evidence = "insufficient_evidence"
 
 
 class Stance(StrEnum):
@@ -67,6 +69,10 @@ class ResearchSession(Base):
     question: Mapped[str] = mapped_column(Text)
     mode: Mapped[Mode] = mapped_column(default=Mode.quick)
     status: Mapped[Status] = mapped_column(default=Status.pending, index=True)
+    started_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+    partial: Mapped[bool] = mapped_column(server_default="0")
+    execution: Mapped[dict] = mapped_column(JSON, server_default="{}")
     tasks: Mapped[list["ResearchTask"]] = relationship(cascade="all, delete", passive_deletes=True)
     sources: Mapped[list["Source"]] = relationship(cascade="all, delete", passive_deletes=True)
     claims: Mapped[list["Claim"]] = relationship(cascade="all, delete", passive_deletes=True)
@@ -119,6 +125,9 @@ class Evidence(Base):
     quote: Mapped[str] = mapped_column(Text)
     locator: Mapped[str | None] = mapped_column(String(255))
     stance: Mapped[Stance]
+    chunk_id: Mapped[UUID | None]
+    page_number: Mapped[int | None]
+    citation: Mapped[str | None] = mapped_column(String(16))
 
 
 class Report(SessionChild, Base):

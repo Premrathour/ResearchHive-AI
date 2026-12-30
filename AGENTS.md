@@ -14,8 +14,8 @@ into structured, evidence-backed reports.
   register accounts, or purchase anything. Ask before substantial installations
   or large downloads. No CUDA packages. Use CPU when GPU support is uncertain.
 - Prioritize functional, tested software and keep the architecture simple.
-- Implement only the phase the user explicitly requests. Days 1 and 2 are
-  implemented. Wait for an explicit Day 3 prompt before adding orchestration.
+- Implement only the phase the user explicitly requests. Day 3 adds the local
+  LangGraph engine. Wait for an explicit Day 4 prompt before UI redesign.
 
 ## Required capabilities
 
@@ -103,6 +103,22 @@ into structured, evidence-backed reports.
   from `apps/api` to check the CPU stack without downloading weights.
 - Use explicit document IDs for session retrieval. Preserve returned source,
   document, page, chunk and session IDs. Retrieved passages are unverified data.
+
+## Research execution
+
+- Keep session creation separate from explicit start. Use the lifespan runner
+  with one API worker. Never resume an interrupted run without user action.
+- Preserve graph reducers, conditional tools, deadlines, the global model
+  semaphore and per-mode budgets. No hosted tracing or chat history.
+- Keep PDF text out of network searches. Follow-ups use pre-retrieval plan
+  terms. Treat analysis and verification output as proposals only. Validate
+  IDs against each batch, selected chunks and session-owned sources before
+  issuing citations. Never expand the tool set based on model output.
+- Persist operational event summaries only. Use SSE replay for the timeline.
+  Protect active sessions and referenced documents from deletion.
+- Keep the real Windows check separate from automated mock tests. Run
+  `uv run --locked --extra bge python -m app.research.verify_local` from
+  `apps/api` on the model host. Do not claim live verification from fixtures.
 
 ## Phase completion
 

@@ -99,6 +99,7 @@ def retrieve(
     session_id: UUID | None,
     hits: list[Hit] | None = None,
     providers: dict[str, str] | None = None,
+    source_ids: list[UUID] | None = None,
 ) -> RetrievalOutput:
     settings = index.settings
     with index.lock:
@@ -112,6 +113,8 @@ def retrieve(
                 Source.source_type.in_(params.source_types),
                 Source.content.is_not(None),
             )
+            if source_ids is not None:
+                sources = sources.where(Source.id.in_(source_ids))
             for source in db.scalars(sources):
                 if source.content:
                     index.ensure(source)

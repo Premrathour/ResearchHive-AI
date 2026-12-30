@@ -17,7 +17,7 @@ with `Content-Type: application/json`.
 
 Session IDs are UUIDs. Both lists accept `limit` (1–100, default 50) and
 `offset` (0–2147483647, default 0). Timestamp ties use UUID order.
-Events are stored records. Streaming is deferred.
+The JSON event history remains available alongside SSE replay.
 
 POST requires `question`, trimmed to 1–2000 characters without NUL. Optional
 `mode` is `quick` (default) or `deep`. PATCH takes at least one of these
@@ -137,3 +137,50 @@ indicates an unavailable index, model or local inference failure.
 Default internet providers are DDGS and arXiv plus Crossref. With
 `OFFLINE_MODE=true` each requested internet provider returns status `offline`.
 The local search and offline answer routes never call internet providers.
+
+## Execution
+
+Append these paths to `/api/v1/research/sessions/{session_id}`.
+
+| Method and path | Result |
+| --- | --- |
+| POST `/start` | 202, claims a pending session and schedules one run |
+| GET `/status` | Session plus `started_at`, `finished_at`, `partial`, tasks and execution metadata |
+| POST `/cancel` | 200, stops a running session |
+| GET `/events/stream` | SSE history followed by live events while running |
+| GET `/events` | Existing paginated JSON event history |
+| GET `/sources` | Session source snapshots, provider metadata and optional PDF ID |
+| GET `/claims` | Claim IDs, text and verification verdicts |
+| GET `/evidence` | Claim/source mappings, original quotes, stance, page, chunk and citation |
+| GET `/report` | Persisted Markdown, or 404 before a report exists |
+
+`POST /evidence` still runs Day 2 retrieval. It is distinct from reading mappings.
+For start, pass nonempty, unique `source_types` drawn from `web`, `academic`
+and `pdf`. Include ready `document_ids` exactly when selecting PDF. Offline
+mode accepts only PDF. Online example body is `{"source_types":["web","academic"]}`.
+
+```powershell
+$api = "http://127.0.0.1:8000/api/v1"
+$pdf = curl.exe -fsS -F "file=@paper.pdf;type=application/pdf" "$api/documents" | ConvertFrom-Json
+$body = @{question="What findings does this paper report?"; mode="quick"} | ConvertTo-Json
+$item = Invoke-RestMethod -Method Post "$api/research/sessions" -ContentType application/json -Body $body
+$run = "$api/research/sessions/$($item.id)"
+$scope = @{source_types=@("pdf"); document_ids=@($pdf.id)} | ConvertTo-Json
+Invoke-RestMethod -Method Post "$run/start" -ContentType application/json -Body $scope
+curl.exe -N "$run/events/stream"
+Invoke-RestMethod "$run/status"
+(Invoke-RestMethod "$run/report").markdown
+Invoke-RestMethod "$run/evidence"
+```
+
+A stream frame contains a UUID `id` and a JSON event in `data`. Reconnect with
+`Last-Event-ID` to resume after that event. An unknown or foreign cursor returns
+404. Terminal streams close after replay.
+The stream uses `no-transform` to prevent compression from delaying live frames. Events contain operational summaries
+only. Poll status for warnings and errors. Report label `[E1]` matches evidence
+`citation="E1"`. Follow its `claim_id` and `source_id` to the corresponding rows.
+
+Invalid selections return 422, missing documents 404, incompatible settings,
+active deletion or invalid transitions 409 and exhausted run capacity 429.
+Active or cited documents and sources cannot be removed. For cancelled or
+failed runs inspect the timeline. Create a fresh session to retry.

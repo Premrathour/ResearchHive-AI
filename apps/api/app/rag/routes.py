@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.llm import get_provider
 from app.llm.base import ProviderError
-from app.models import Document, DocumentStatus, Source
+from app.models import Document, DocumentStatus, Evidence, ResearchSession, Source, Status
 from app.rag.documents import parse_pdf, read_pdf
 from app.rag.index import VectorIndex
 from app.rag.providers import SearchProviders
@@ -113,6 +113,18 @@ def document(document_id: UUID, db: Db) -> Document:
 def delete_document(document_id: UUID, db: Db, index: Index) -> Response:
     with index.lock:
         item = document(document_id, db)
+        running = db.scalars(
+            select(ResearchSession.execution).where(ResearchSession.status == Status.running)
+        )
+        if any(str(document_id) in run.get("document_ids", []) for run in running):
+            raise HTTPException(409, "This document is in active research")
+        cited = db.scalar(
+            select(Evidence.id)
+            .join(Source, Source.id == Evidence.source_id)
+            .where(Source.document_id == document_id)
+        )
+        if cited:
+            raise HTTPException(409, "Delete citing sessions before removing this document")
         index.delete("document_id", document_id)
         db.execute(delete(Source).where(Source.document_id == document_id))
         db.delete(item)
@@ -126,6 +138,8 @@ def delete_source(session_id: UUID, source_id: UUID, db: Db, index: Index) -> Re
         source = db.get(Source, source_id)
         if source is None or source.session_id != session_id:
             raise HTTPException(404, "Source not found")
+        if db.get_one(ResearchSession, session_id).status == Status.running or source.evidence:
+            raise HTTPException(409, "Cannot remove an active or cited source")
         index.delete("source_id", source_id)
         db.delete(source)
         db.commit()
@@ -156,7 +170,7 @@ def retrieval_config(index: Index) -> RetrievalConfig:
 
 
 @router.post("/retrieval/offline")
-async def offline(params: OfflineQuestion, db: Db, index: Index) -> OfflineAnswer:
+async def offline(params: OfflineQuestion, db: Db, index: Index, request: Request) -> OfflineAnswer:
     """Single local question over selected documents. No internet providers or agent run."""
     settings = index.settings
     if settings.llm_provider != "ollama" or settings.embedding_provider != "bge":
@@ -174,7 +188,8 @@ async def offline(params: OfflineQuestion, db: Db, index: Index) -> OfflineAnswe
             + json.dumps({"question": params.query, "passages": passages}, ensure_ascii=False)
         )
         try:
-            answer = await get_provider(settings).generate_text(prompt)
+            async with request.app.state.runner.llm.slot:
+                answer = await get_provider(settings).generate_text(prompt)
         except ProviderError as exc:
             raise HTTPException(503, "Local Ollama inference failed: " + exc.code) from None
     return OfflineAnswer(**result.model_dump(), answer=answer, llm_model=settings.llm_model)

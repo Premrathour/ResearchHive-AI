@@ -4,7 +4,7 @@ export interface ResearchSession {
   id: string;
   question: string;
   mode: Mode;
-  status: "pending" | "running" | "completed" | "failed";
+  status: "pending" | "running" | "completed" | "failed" | "cancelled";
   created_at: string;
   updated_at: string;
 }

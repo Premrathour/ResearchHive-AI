@@ -120,9 +120,47 @@ asyncio.run(verify())
 '@ | .\.venv\Scripts\python.exe -
 ```
 
-## Next — Day 3, awaiting approval
+## Day 3 — Local multi-agent engine
 
-Connect bounded LangGraph planning and parallel research to the session
-evidence service. Retain source IDs, page numbers, chunk IDs, quotations and
-provider failures. Verify claims and contradictions before report generation.
-Treat every passage as untrusted. Do not treat similarity as a verdict.
+- Added a local LangGraph supervisor, structured planner, parallel selected
+  web, academic and document agents, analysis, verification and deterministic
+  report generation. Bounded follow-ups use pre-retrieval vocabulary. No
+  internet search occurs for a PDF-only session.
+- Alembic `0004` persists run timing, partial outcomes, cancellation, verification
+  status and evidence locators. The lifespan runner prevents duplicate starts
+  and marks interrupted runs failed on restart.
+- Added start, status, cancel, sources, claims, evidence, report and replayable
+  event streaming APIs. The session page selects sources, displays progress,
+  follows citations to quotes and shows limitations. No automatic execution.
+
+### Verification
+
+- Pre-change suite passed all 68 tests. Final run passed **88 tests** in
+  28.72 seconds. Ruff lint and formatting, mock provider smoke, ESLint,
+  TypeScript and Next.js production build passed. Tests use temporary SQLite and local
+  Qdrant. They cover controlled parallel retrieval, duplicate text, unsupported
+  citations, conflicting evidence, offline PDF scope, bounded loops, timeout
+  recovery, cancellation, SSE replay, injection attempts and regression cases.
+- Alembic reached head, downgraded to `0003` and upgraded again in an isolated
+  database. Schema comparison passed. A populated legacy migration preserved
+  citations. The example environment loaded both budget profiles.
+- Linux Chromium with the production Next.js server and FastAPI uploaded a
+  two-page PDF, ran Deep research with mock models, received SSE, opened the
+  cited second page excerpt, reloaded the report and passed a 390px width check.
+  A slow mock search exposed Next.js gzip buffering. After setting
+  `Cache-Control: no-store, no-transform`, Chromium displayed the web agent
+  start before search returned and received the cancellation event. The PDF
+  flow passed again.
+- Ollama protocol calls in the Windows verifier were intercepted for automated
+  testing. The cloud did not access the laptop, run pretrained BGE or test
+  real local inference. No live search or paid service was called. No model
+  was downloaded. The owner-reported GPU observation remains separate.
+- Run the [Windows check](../README.md#day-3-on-an-existing-windows-checkout)
+  on the model host. Review the actual wording as well as the citation check.
+
+## Next — Day 4, awaiting instruction
+
+Reuse session status, persisted event UUIDs and the evidence API for the
+professional interface and React Flow visualization. Preserve explicit start,
+cancellation, offline scope, mock labels and partial results. Verify the local
+Ollama workflow before making any inference-quality or latency claims.

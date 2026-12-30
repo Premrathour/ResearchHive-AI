@@ -19,6 +19,9 @@ from app.rag.embeddings import IndexUnavailable
 from app.rag.index import VectorIndex
 from app.rag.providers import SearchProviders
 from app.rag.routes import router as knowledge
+from app.research.graph import Runner
+from app.research.routes import router as execution
+from app.research.store import recover
 from app.routes import router, sessions
 from app.schemas import ErrorDetail, ErrorResponse
 
@@ -42,9 +45,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.engine = create_db(settings.database_url)
         app.state.index = VectorIndex(settings)
         app.state.providers = SearchProviders(settings)
+        app.state.runner = Runner(app.state.engine, app.state.index, app.state.providers)
         try:
+            recover(app.state.engine)
             yield
         finally:
+            await app.state.runner.close()
             app.state.index.close()
             app.state.engine.dispose()
 
@@ -81,7 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logging.ERROR if response.status_code >= 500 else logging.INFO, json.dumps(fields)
         )
         response.headers["X-Request-ID"] = request_id
-        response.headers["Cache-Control"] = "no-store"
+        response.headers.setdefault("Cache-Control", "no-store")
         return response
 
     @app.exception_handler(IndexUnavailable)
@@ -105,10 +111,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "Last-Event-ID"],
     )
     app.include_router(router)
     app.include_router(knowledge)
+    app.include_router(execution)
     app.include_router(
         sessions,
         prefix="/api/v1",

@@ -68,3 +68,26 @@ Crossref and arXiv require no key. Retain successful results when one fails.
 Only optional free endpoints are permitted. Do not enable paid fallback,
 hosted telemetry or mandatory account integrations. Follow PyMuPDF AGPL
 terms for free use and review licensing before distribution.
+
+## Day 3 decisions
+
+- **Deterministic control, bounded inference.** LangGraph handles conditional
+  fan-out, joins and loops. The local model handles planning, extraction and
+  semantic checks. Python owns tool permissions, budgets, IDs and Markdown.
+  This saves model calls and makes stopping rules testable.
+- **Passage IDs over whole documents.** A small prompt contains only the
+  question or claim and a few ranked excerpts. Byte budgeting avoids another
+  tokenizer download but can discard useful context, especially for long
+  non-English inputs. The 180/600 second targets are configurable limits.
+- **Verification has two layers.** Foreign keys and explicit citation checks
+  establish provenance. Entailment is a model judgment. A cited statement can
+  still be false. Preserve both sides of disputes and omit unresolved claims
+  from factual conclusions. Literal mock checks measure wiring only.
+- **One worker with replay.** A conditional status update prevents duplicate
+  launches. SQLite stores milestones and allows SSE reconnection without a
+  broker. Recovery marks orphaned runs failed. This trades automatic resumption
+  and horizontal scaling for a small local deployment.
+- **Local by construction.** Only planned terms reach selected network tools.
+  External LLM adapters cannot execute the graph. The LangGraph dependency
+  includes the LangSmith client, but tracing is disabled for each run. No
+  LangSmith account, server or key is used.

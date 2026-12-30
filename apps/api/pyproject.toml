@@ -8,6 +8,7 @@ dependencies = [
     "defusedxml>=0.7",
     "fastapi>=0.121,<1",
     "httpx>=0.28,<0.29",
+    "langgraph>=1,<2",
     "pydantic>=2.11,<3",
     "pydantic-settings>=2.10,<3",
     "pymupdf>=1.26,<2",

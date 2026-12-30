@@ -1,11 +1,29 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, HttpUrl, SecretStr, TypeAdapter, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    SecretStr,
+    TypeAdapter,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
 API_DIR = Path(__file__).resolve().parents[1]
+
+
+class Budget(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    objectives: int = Field(2, ge=1, le=6)
+    sources: int = Field(6, ge=1, le=30)
+    chunks: int = Field(6, ge=1, le=24)
+    additional: int = Field(1, ge=0, le=4)
+    seconds: float = Field(180, gt=0, le=1200)
 
 
 class Settings(BaseSettings):
@@ -26,6 +44,12 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(90, gt=0, le=120)
     llm_max_retries: int = Field(2, ge=0, le=4)
     llm_max_tokens: int = Field(512, ge=1, le=8192)
+
+    quick_budget: Budget = Budget()
+    deep_budget: Budget = Budget(objectives=4, sources=15, chunks=12, additional=2, seconds=600)
+    llm_context_tokens: int = Field(4096, ge=2048, le=32768)
+    llm_concurrency: int = Field(1, ge=1, le=4)
+    research_max_runs: int = Field(3, ge=1, le=8)
 
     web_provider: Literal["mock", "ddgs", "tavily"] = "ddgs"
     tavily_api_key: SecretStr | None = None

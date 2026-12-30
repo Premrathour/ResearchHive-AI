@@ -24,7 +24,11 @@ class OllamaProvider:
 
     async def _generate(self, prompt: str, schema: type[BaseModel] | None = None) -> Reply:
         cfg = self.settings
-        options = {"num_predict": cfg.llm_max_tokens, "temperature": 0}
+        options = {
+            "num_predict": cfg.llm_max_tokens,
+            "temperature": 0,
+            "num_ctx": cfg.llm_context_tokens,
+        }
         if cfg.ollama_cpu_only:
             options["num_gpu"] = 0
         payload = {"model": cfg.llm_model, "prompt": prompt, "options": options, "stream": False}

@@ -2,7 +2,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -85,11 +85,15 @@ def read_session(item: Existing) -> ResearchSession:
 def update_session(item: Existing, payload: UpdateSession, db: Db) -> ResearchSession:
     if item.status != Status.pending:
         raise HTTPException(409, "Only pending sessions can be edited")
-    if payload.question is not None:
-        item.question = payload.question
-    if payload.mode is not None:
-        item.mode = payload.mode
+    result = db.execute(
+        update(ResearchSession)
+        .where(ResearchSession.id == item.id, ResearchSession.status == Status.pending)
+        .values(**payload.model_dump(exclude_unset=True))
+    )
+    if result.rowcount != 1:
+        raise HTTPException(409, "Only pending sessions can be edited")
     db.commit()
+    db.refresh(item)
     return item
 
 
@@ -97,8 +101,14 @@ def update_session(item: Existing, payload: UpdateSession, db: Db) -> ResearchSe
 def delete_session(item: Existing, db: Db, request: Request) -> Response:
     index = request.app.state.index
     with index.lock:
+        result = db.execute(
+            delete(ResearchSession).where(
+                ResearchSession.id == item.id, ResearchSession.status != Status.running
+            )
+        )
+        if result.rowcount != 1:
+            raise HTTPException(409, "Cancel active research before deleting it")
         index.delete("session_id", item.id)
-        db.delete(item)
         db.commit()
     return Response(status_code=204)
 

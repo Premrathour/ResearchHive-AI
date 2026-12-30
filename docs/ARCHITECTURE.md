@@ -55,8 +55,8 @@ Direct session foreign keys are indexed. Composite keys on evidence reference
 `(session_id, id)` on both claims and sources to prevent cross-session citations.
 Every connection enables `PRAGMA foreign_keys=ON`. Deleting a session cascades
 through its data. Source and claim deletion also cascades to linked evidence.
-Session and task status values are pending, running, completed or failed.
-Only pending sessions are created in Day 1.
+Migration `0004` adds cancelled to pending, running, completed and failed.
+New sessions always start pending.
 
 ## Day 2 retrieval
 
@@ -86,7 +86,7 @@ flowchart TD
 - Revision `0003` adds indexed `sources.document_id`. The first matching PDF
   passage in a session creates a source reference. The same file can serve
   several sessions without duplicating vectors. Deleting a session leaves the
-  global library intact. Deleting a PDF removes all its references and evidence.
+  global library intact. Active and cited PDFs are protected. Deleting an unused PDF removes its references.
 - PDF IDs derive from the file hash. Online source IDs derive from session and
   canonical identity. Chunk UUIDs derive from owner, page, index and original text.
   Offsets come from the active tokenizer. The 512-token default reserves special
@@ -97,8 +97,7 @@ flowchart TD
   determines eligible IDs before each vector query. The API filters by those
   IDs and source type, considers up to four times top-k candidates, then
   deduplicates normalized passages and orders ties by point ID.
-- Retrieval returns candidate evidence only. No LangGraph runs, claims,
-  verdicts or agent events are generated.
+- Standalone retrieval returns candidate evidence only. Graph execution is explicit.
 
 ## Zero-cost operating modes
 
@@ -109,5 +108,73 @@ flowchart TD
 - Online discovery → keyless DDGS or parallel arXiv and Crossref → existing
   normalization, indexing and ranking. Provider errors remain visible.
   OpenAlex and Tavily require explicit selection and free access.
-- All phases must run without cloud accounts or credits. Future orchestration
-  will use local LangGraph without hosted LangSmith tracing.
+- All phases must run without cloud accounts or credits. Local LangGraph runs
+  disable tracing even when global developer settings enable it.
+
+## Day 3 execution
+
+```mermaid
+flowchart TD
+    Start[Explicit start] --> S[Supervisor]
+    S -->|First pass| P[Planner]
+    P --> F{Selected branches}
+    F -->|web| W[Web]
+    F -->|academic| A[Academic]
+    F -->|pdf| D[Document intelligence]
+    W --> J[Aggregate and rank]
+    A --> J
+    D --> J
+    J -->|New round adds nothing| S
+    J --> N[Analysis]
+    N --> V[Verification]
+    V --> S
+    S -->|Gap and budget remaining| F
+    S -->|Done| R[Report generation]
+    R --> E[(SQLite)]
+    E -->|SSE replay| UI[Session page]
+```
+
+- **Supervisor and planner.** The supervisor coordinates a local LangGraph
+  StateGraph. The planner proposes typed objectives, source preferences and
+  queries. Python restricts scheduling to selected tools and selected ready
+  PDFs. No model can invoke a tool. Follow-ups use an initial objective matched
+  to the gap and fixed search terms. Neither excerpts nor model-generated gap
+  text enter internet queries. Empty repeat rounds stop.
+- **Retrieval.** Network branches call Day 2 providers concurrently. The PDF
+  branch uses local retrieval in a worker thread. Qdrant operations share the
+  existing lock. A graph superstep joins all enabled branches. The join
+  interleaves search ranks, preserves immutable SQL snapshots, reruns scoped
+  cosine ranking and deduplicates text. Only pointers cross graph channels.
+  Per-run caches hold passages. Explicit reducers merge branch maps by key
+  and deduplicate warnings. One join assigns stable session citation labels.
+- **Analysis and verification.** The model extracts short claims in groups
+  of up to three passages. The verifier checks each claim against the selected
+  batches, starting with its proposed IDs. Unknown IDs cannot support a claim.
+  Direct conflict takes precedence over support. Otherwise absent support
+  yields `insufficient_evidence`. The model can misjudge relevance or conflict.
+- **Report.** Python renders Markdown with supported findings, separate
+  conflicts, gaps and references. Validation checks source ownership, selected
+  chunk IDs, stance and report labels. One transaction saves claims, evidence,
+  the report and completion events. The browser renders text, fixed headings
+  and citation anchors. It never interprets raw report HTML.
+
+### Limits and recovery
+
+- Qwen uses a 4,096-token context. Reserve 256 for template overhead and 512
+  for output by default. Conservatively bound the serialized prompt by UTF-8
+  bytes, clip question and passage prefixes, and shrink excerpts until they
+  fit. Schemas constrain Ollama via its format field. One repair is allowed for
+  invalid or truncated JSON. Provider retries, graph recursion, round count,
+  maximum concurrent runs and wall time are bounded. Model calls share one
+  semaphore slot by default. No hosted tracing is needed.
+- A conditional SQLite update claims a pending session. One asyncio task
+  owns each running graph. The only terminal states are completed, cancelled
+  and failed. Completed runs carry a partial flag for gaps, conflict, missing
+  support, failures or a deadline. Timeout saves completed checks. Cancellation
+  stops scheduling and records a terminal event. A worker already executing
+  native vector code may finish its current operation.
+- Migration `0004` adds session timing and execution metadata, the new verdict,
+  chunk, page and citation columns. SQLite parent tables are rebuilt inside a
+  migration-only transaction with a foreign key check before commit. Application
+  connections enforce keys. Interrupted runs become failed on restart. There
+  is no durable in-flight checkpoint. Use one process and retry in a new session.

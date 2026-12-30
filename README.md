@@ -2,8 +2,9 @@
 
 A single-user research workspace built with Next.js and FastAPI. Save
 questions, browse history, ingest PDFs, search local passages, and retrieve
-web and academic evidence by API. Sessions stay **pending** until Day 3.
-No agents or report generation run automatically.
+web and academic evidence. Explicitly start a local LangGraph run to inspect
+agent events, claim checks, conflicting evidence and a cited Markdown report.
+Creating a session leaves it pending until you choose sources and start.
 
 ## Windows setup
 
@@ -60,7 +61,10 @@ There is no authentication or tenant isolation.
    Check the saved question, mode and Pending status.
 3. Stop and restart the API using the same command. Reload Research History
    and reopen the session. The session URL should be unchanged.
-4. In Swagger UI, check the events endpoint for that UUID. Expect `[]`.
+4. Choose uploaded PDFs or enable internet search on the session page.
+   Start research, follow agent activity and open a citation in the report.
+   A completed run may be partial. Check warnings and inspect the original
+   excerpts. Cancel a running session to stop it. Create a new session to retry.
 
 To run the full check locally, stop the web server first and run from the root.
 
@@ -72,6 +76,59 @@ This runs Ruff lint and formatting checks, Alembic upgrade and schema comparison
 Pytest, a mock smoke test, ESLint, TypeScript and the Next.js production build.
 Checks use temporary SQLite and Qdrant storage and mock network providers. To serve the build use `npm.cmd --prefix apps/web start`
 with the API running.
+
+## Day 3 on an existing Windows checkout
+
+Keep Ollama bound to loopback and use the existing Qwen model and cached BGE
+weights. Stop the API and back up SQLite before upgrading. From the repository
+root in PowerShell, install the locked graph dependency and run the real check.
+
+```powershell
+cd apps\api
+uv sync --locked --extra bge
+$env:OLLAMA_BASE_URL = "http://localhost:11434"
+$env:LLM_MODEL = "qwen2.5:3b"
+$env:LLM_PROVIDER = "ollama"
+$env:EMBEDDING_PROVIDER = "bge"
+$env:HF_HUB_OFFLINE = "1"
+$env:OFFLINE_MODE = "true"
+uv run --locked --extra bge alembic upgrade head
+ollama list
+uv run --locked --extra bge python -m app.research.verify_local
+ollama ps
+```
+
+The check uses the real backend provider, loopback tags, text and schema calls,
+a generated one-page test PDF and a temporary migrated database and vector
+index. It prints the report and elapsed times and fails if a supported citation
+does not resolve to the expected page and quote. Missing model files require
+[CPU setup](#optional-cpu-semantic-search). No daemon is exposed to the cloud.
+
+Start the backend in that same terminal and the web client in another at the root.
+
+```powershell
+uv run --locked --extra bge uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+```powershell
+npm.cmd --prefix apps/web run dev
+```
+
+At `http://127.0.0.1:3000`, upload a PDF in Knowledge Base, create a question,
+check the file and choose **Start research**. To allow internet research set
+`$env:OFFLINE_MODE = "false"` before starting the API and explicitly select
+web or academic sources. Search terms leave the device. A PDF-only run stays
+local. Graph inference permits Ollama or explicit mock mode only.
+
+| Mode | Objectives | Sources | Passages | Extra rounds | Deadline |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Quick | 2 | 6 | 6 | 1 | 180 s |
+| Deep | 4 | 15 | 12 | 2 | 600 s |
+
+These are limits, not measured latencies. Adjust the JSON budgets in
+`.env.example`. Set `LLM_PROVIDER=mock` and `EMBEDDING_PROVIDER=mock` for an
+explicit model-free PDF demonstration. Mock claims use literal excerpt matching.
+See [execution flow](docs/ARCHITECTURE.md#day-3-execution) and [API](docs/API.md#execution).
 
 ## Configuration
 
@@ -99,7 +156,8 @@ and apply migrations. Keep an existing `.env` and merge the new settings from
 2. Select a PDF and search for distinctive words from a page. Verify the page
    number, original passage and similarity. Image-only pages require OCR.
 3. Restart the API, repeat the search, then remove a disposable test file.
-   Deletion also removes its vectors and session references.
+   Deletion also removes its vectors and session references. Active or cited
+   files require cancelling the run or deleting the citing session first.
 4. To include saved online sources, select a session. The UI searches existing
    data only. Use [the API](docs/API.md#retrieval) to run a new provider query.
 
@@ -229,6 +287,6 @@ Invoke-RestMethod -Method Post -Uri "$api/retrieval/offline" -ContentType "appli
 ```
 
 `OFFLINE_MODE=true` blocks internet search even for combined evidence requests.
-The offline answer route always uses local services. No agents or reports run.
+The single-answer route uses local services. Use session execution for reports.
 PyMuPDF is dual-licensed. Follow [AGPL obligations](https://pymupdf.readthedocs.io/en/latest/about.html#license)
 for the free path and assess compatibility before sharing or serving the app.
