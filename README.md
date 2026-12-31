@@ -1,359 +1,160 @@
 # ResearchHive AI
 
-ResearchHive AI is a local, single-user research workspace. Choose web,
-academic or PDF sources and follow eight agents through a LangGraph run.
-Inspect claim checks, disagreements and original excerpts, then copy the
-report, download Markdown or print it to PDF. The default local stack needs
-no account, API key, hosted database, billing service or GPU.
+**Follow a research claim back to its source.** ResearchHive turns a question
+and a selection of PDFs or online sources into an inspectable report on one
+computer. Open a citation to see the quotation, page and verification decision.
+Review disagreements and missing evidence before using any finding.
 
-| Page | What to try |
+[Windows setup](docs/INSTALLATION.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Evaluation](docs/EVALUATION.md) · [Release notes](docs/RELEASE_NOTES.md)
+
+> **v1.0.0-rc.1 proposed** · Single-user local MVP. Linux regression checks and
+> fixture evaluation passed execution checks. Windows installation, real
+> backend inference, pretrained BGE and real quality measurements are pending.
+> No stable release or public service.
+
+![ResearchHive citation dialog with a synthetic page 2 excerpt and mock verdict](docs/assets/05-evidence.png)
+
+*Demo data throughout the [screenshot gallery](docs/assets/README.md).
+These are actual Chromium captures with deterministic providers.*
+
+## Why build this?
+
+A fluent answer can hide an irrelevant citation. ResearchHive keeps the
+intermediate decisions visible. A researcher chooses allowed sources, watches
+each task and can check the exact passage behind a statement. The default
+profile runs on cached models without an API key, subscription or GPU requirement.
+
+| Capability | Implementation |
 | --- | --- |
-| `/`, `/overview` | Explore the platform, then open the dashboard for persisted counts, reports and connectivity |
-| `/new` | Configure Quick or Deep research and explicitly start a run |
-| `/sessions/{id}` | Inspect the graph and timeline, cancel an active run, or open a saved report and citations |
-| `/history` | Filter by question, status and mode, sort, page through results and confirm deletion |
-| `/knowledge` | Drop a PDF, inspect metadata and search selected passages |
-| `/architecture`, `/settings` | Explore the graph, check active providers and budgets, switch themes |
-| `/evaluation` | Inspect measured retrieval, verification, citation and timing summaries |
+| Plan and search | Quick or Deep mode, parallel selected PDF, web and academic branches, bounded follow-ups |
+| Retrieve evidence | Page-aware chunking, normalized CPU BGE vectors, filtered local cosine search and deduplication |
+| Check claims | Separate support, contradiction and insufficient evidence, with session-owned citation IDs |
+| Inspect a run | React Flow, replayable server-sent events, cancellation, partial reports and saved history |
+| Export and evaluate | Markdown, browser print-to-PDF and a local dashboard comparing direct generation, single RAG and the graph |
 
-## Day 5 evaluation
+| Workflow replay · mock | Research history · mock |
+| --- | --- |
+| [![Completed document branch](docs/assets/06-workflow.png)](docs/assets/06-workflow.png) | [![Research history](docs/assets/08-history.png)](docs/assets/08-history.png) |
 
-From the repository root, run the three-case mock check or the repeated
-24-case evaluation. See [methodology and actual results](docs/EVALUATION.md)
-and [CLI options](ml/evaluation/README.md). No API keys are required.
+## Architecture
 
-```powershell
-uv run --project apps/api --locked python scripts/evaluate.py
-uv run --project apps/api --locked python scripts/evaluate.py --full --repeat 2
+```mermaid
+flowchart LR
+  B[Browser] --> N[Next.js and React Flow]
+  N -->|JSON and SSE| A[FastAPI]
+  A --> G[LangGraph supervisor]
+  G --> P[Planner]
+  P --> F[Enabled research agents]
+  F -->|PDF passages| V[CPU BGE and local Qdrant]
+  F -->|optional queries| W[Web and academic providers]
+  W --> V
+  V --> J[Aggregate and rank]
+  J --> X[Analysis and verification]
+  X -->|gap within budget| G
+  G -->|finish| R[Validated Markdown report]
+  P & X --> O[Loopback Ollama and Qwen]
+  A & R --> D[(SQLite)]
 ```
 
-With the CPU extra installed and both models cached, use
-`.\scripts\day5.ps1 Evaluate` for the local smoke and
-`.\scripts\day5.ps1 Start` to serve the offline workspace.
-See [Windows prerequisites and commands](docs/EVALUATION.md#windows).
-The dashboard reads the latest local and mock summaries separately. Generated
-artifacts stay outside Git. Mock results do not measure Qwen or BGE.
+**Eight agents and a deterministic join.** The supervisor schedules a planner,
+web, academic and document branches, analysis, verification and reporting.
+Only permitted branches run. A gap can trigger another retrieval round.
+Quick allows one extra round in 180 seconds, Deep allows two in 600 seconds.
+These are limits. [Execution diagrams and database design](docs/ARCHITECTURE.md).
 
-## Windows setup
+**RAG.** PyMuPDF extracts text by page. Chunks reserve special tokens inside
+the 512-token target with 64-token overlap. BGE encodes 384-dimensional
+vectors. Query scope, threshold and deduplication determine the passages
+available to analysis. Original excerpts remain attached to their source.
 
-Use PowerShell. Install Git, Node.js 24 LTS with npm,
-and uv if missing. Reopen PowerShell after installing these tools.
+**Verification.** The model proposes claims and passage IDs in structured
+JSON. A separate check weighs support and conflict. Python checks ownership,
+stance, chunk identity and labels before saving a report. A valid citation
+can still point to weak evidence. Inspect the quote yourself.
 
-```powershell
-winget install --id Git.Git -e
-winget install --id OpenJS.NodeJS.LTS -e
-winget install --id astral-sh.uv -e
-```
+## Windows quick start
 
-For a new checkout after the Day 5 branch is published, run these commands.
+Use the [candidate archive or explicit branch](docs/INSTALLATION.md).
+Extract first. Prerequisites are Git, Python 3.11, uv, Node 24 LTS with npm
+and local Ollama with `qwen2.5:3b`. Keep the existing model.
 
-```powershell
-git clone --branch feature/day-05-evaluation https://github.com/Premrathour/ResearchHive-AI.git
-cd ResearchHive-AI
-```
+1. Double-click **Setup.bat**. It preserves `.env`, installs locked dependencies,
+   offers the one-time BGE download if missing, builds the UI and migrates SQLite.
+2. Double-click **Start.bat**. Wait for [the workspace](http://127.0.0.1:3000).
+3. Open **Knowledge Base** and upload a non-sensitive text PDF. In **New
+   Research**, select offline documents and that file. Ask a question with
+   an answer on a known page. Start once, follow the workflow, then open a
+   citation and compare its quote and page. Reopen the report from History.
+4. Use **Stop.bat** before backups and **Test.bat** for the [local checks](docs/EVALUATION.md#windows).
 
-For an existing checkout, save any local changes first. Run from its root.
-
-```powershell
-git status --short
-git fetch origin feature/day-05-evaluation:refs/remotes/origin/feature/day-05-evaluation
-git switch feature/day-05-evaluation
-git pull --ff-only origin feature/day-05-evaluation
-```
-
-Stop any running API and back up existing data before migration. From the
-root install the locked dependencies. Merge missing settings into any
-existing `.env`. Application startup never downloads model weights.
-
-```powershell
-uv python install 3.11
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-Push-Location apps\api
-uv sync --locked
-uv run --locked alembic upgrade head
-Pop-Location
-npm.cmd --prefix apps/web ci
-```
-
-## Start locally
-
-For a real offline report, use the [Windows model check](#windows-model-check).
-For a quick UI check without model files, use two PowerShell terminals from
-the repository root. The first uses **explicit mock providers** and disables
-internet search. These settings last for this terminal session.
-
-```powershell
-cd apps\api
-$env:OFFLINE_MODE = "true"
-$env:LLM_PROVIDER = "mock"
-$env:EMBEDDING_PROVIDER = "mock"
-$env:WEB_PROVIDER = "mock"
-$env:ACADEMIC_PROVIDER = "mock"
-uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
-```
-
-In the second, start Next.js.
-
-```powershell
-npm.cmd --prefix apps/web run dev
-```
-
-Open `http://127.0.0.1:3000`. API docs are at `http://127.0.0.1:8000/docs`.
-Use Ctrl+C to stop either server. On Linux and macOS use `npm` in place
-of `npm.cmd` and forward slashes in paths. Keep both servers on loopback.
-There is no authentication or tenant isolation.
-
-## Verify
-
-1. Check **Backend connected**. Settings shows the active model or mock label.
-   **Ollama available** means that the configured model appeared in the
-   daemon's model list. The [local check](#windows-model-check) exercises inference.
-2. In **Knowledge Base**, upload a text PDF. Select it and search for a phrase
-   from a known page. Check the page and excerpt. Image-only PDFs need OCR.
-3. In **New Research**, select **Offline documents only** if not already
-   enabled, choose the PDF, ask about that passage and click **Start Research**
-   once. The UI creates a pending session and explicitly starts it. A saved
-   pending session can be opened from history if starting fails.
-4. Follow the graph and timeline. In a completed report, select a citation,
-   compare the excerpt and page against the PDF and check limitations. Try
-   **Markdown** and **Print / PDF** → **Save as PDF**. Check **Workflow &
-   activity** for the replay. Reopen from history after a restart.
-5. To test cancellation, start another run and click **Cancel research** while
-   it is active. Retry a terminal session by starting a new one.
-
-To run the full check locally, stop the web server first and run from the root.
-
-```powershell
-uv run --project apps/api --locked python scripts/check.py
-```
-
-This runs Ruff lint and formatting checks, Alembic upgrade and schema comparison,
-Pytest, a mock smoke test, ESLint, TypeScript, Node tests and the Next.js build.
-Checks use temporary SQLite and Qdrant storage and mock network providers. To serve the build use `npm.cmd --prefix apps/web start`
-with the API running.
-
-## Windows model check
-
-Use the existing Qwen model and cached BGE weights. For a new machine see
-[one-time setup](#offline-document-research-on-windows). Skip all downloads
-for cached weights. If Ollama is already running locally, leave it running.
-Otherwise start one loopback server in its own PowerShell window.
-
-```powershell
-$env:OLLAMA_HOST = "127.0.0.1:11434"
-$env:OLLAMA_NO_CLOUD = "1"
-ollama serve
-```
-
-From the repository root in a fresh terminal with the API stopped, run the
-existing offline verifier. It creates its own PDF, session and temporary storage.
-
-```powershell
-cd apps\api
-uv sync --locked --extra bge
-$env:OLLAMA_BASE_URL = "http://localhost:11434"
-$env:LLM_MODEL = "qwen2.5:3b"
-$env:LLM_PROVIDER = "ollama"
-$env:EMBEDDING_PROVIDER = "bge"
-$env:EMBEDDING_DEVICE = "cpu"
-$env:HF_HUB_OFFLINE = "1"
-$env:OFFLINE_MODE = "true"
-uv run --locked --extra bge alembic upgrade head
-ollama list
-uv run --locked --extra bge python -m app.research.verify_local
-ollama ps
-```
-
-The check uses the real backend provider, loopback tags, text and schema calls,
-a generated one-page test PDF and a temporary migrated database and vector
-index. It prints the report and elapsed times and fails if a supported citation
-does not resolve to the expected page and quote. Missing model files require
-[CPU setup](#optional-cpu-semantic-search). No daemon is exposed to the cloud.
-
-Start the backend in that same terminal and the web client in another at the root.
-
-```powershell
-uv run --locked --extra bge uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
-```
-
-```powershell
-npm.cmd --prefix apps/web run dev
-```
-
-At `http://127.0.0.1:3000`, [verify one PDF run](#verify).
-To allow internet research set
-`$env:OFFLINE_MODE = "false"` before starting the API and explicitly select
-web or academic sources. Search terms leave the device. A PDF-only run stays
-local. Graph inference permits Ollama or explicit mock mode only.
-
-| Mode | Objectives | Sources | Passages | Extra rounds | Deadline |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Quick | 2 | 6 | 6 | 1 | 180 s |
-| Deep | 4 | 15 | 12 | 2 | 600 s |
-
-These are limits, not measured latencies. Adjust the JSON budgets in
-`.env.example`. Set `LLM_PROVIDER=mock` and `EMBEDDING_PROVIDER=mock` for an
-explicit model-free PDF demonstration. Mock claims use literal excerpt matching.
-See [execution flow](docs/ARCHITECTURE.md#day-3-execution) and [API](docs/API.md#execution).
+The optional [Docker profile](docs/DEPLOYMENT.md#optional-docker-target)
+requires verified host loopback networking and a model-only cache. Start with
+`docker compose config --quiet`. Follow the preflight before running
+`docker compose up -d --wait`. Docker runtime validation is pending.
 
 ## Configuration
 
-Copy defaults from [.env.example](.env.example) into the root `.env`.
-Process variables take precedence. Restart the API after changes.
-The default database is `apps/api/researchhive.db`. Back it up before schema
-changes. Run `uv run --locked alembic upgrade head` from `apps/api` after
-pulling new migrations.
+Setup copies [.env.example](.env.example) to the root only when absent.
+Process variables win. Restart after changes. Existing files may differ.
 
-- The default LLM is Ollama at `http://localhost:11434`. Select
-  `LLM_PROVIDER=mock` only for explicit fixtures. An optional OpenAI-compatible
-  adapter needs `LLM_PROVIDER=openai`, `LLM_BASE_URL`, `LLM_MODEL` and
-  `LLM_API_KEY`. Use only a zero-cost endpoint. It is disabled in offline mode.
-- `CORS_ORIGINS` is a JSON list of exact origins. Next.js forwards `/api/v1`
-  to the local API. No credential belongs in frontend environment variables.
-
-## Knowledge Base
-
-After upgrading from Day 1, rerun the setup commands to install dependencies
-and apply migrations. Keep an existing `.env` and merge the new settings from
-`.env.example`. Stop the API before backing up your SQLite file.
-
-1. Open **Knowledge Base** and upload a text-based PDF. The default limit
-   is 10 MiB and 200 pages. A second upload of identical bytes reuses the record.
-2. Select a PDF and search for distinctive words from a page. Verify the page
-   number, original passage and similarity. Image-only pages require OCR.
-3. Restart the API, repeat the search, then remove a disposable test file.
-   Deletion also removes its vectors and session references. Active or cited
-   files require cancelling the run or deleting the citing session first.
-4. To include saved online sources, select a session. The UI searches existing
-   data only. Use [the API](docs/API.md#retrieval) to run a new provider query.
-
-Default embeddings use **mock keyword hashing**. They demonstrate retrieval
-mechanics and can collide. A score is cosine similarity, never a probability
-or a claim verification verdict. The UI labels mock results. Explicit mock web and academic providers return no fixtures by default. No sample citations are generated.
-
-### Optional CPU semantic search
-
-From `apps/api` in PowerShell, install the CPU-only PyTorch and Sentence
-Transformers extra. The synthetic smoke test uses random weights and no network.
-
-```powershell
-uv sync --locked --extra bge
-uv run --locked --extra bge python -m app.rag.smoke --synthetic
-```
-
-If you choose to download the BGE model, run the following on a machine
-with Hugging Face access. This populates the user's model cache once.
-The API loads only locally cached weights and never downloads them on demand.
-
-```powershell
-uv run --locked --extra bge hf download BAAI/bge-small-en-v1.5 --include "*.json" --include "vocab.txt" --include "model.safetensors"
-uv run --locked --extra bge python -m app.rag.smoke
-$env:EMBEDDING_PROVIDER = "bge"
-uv run --locked --extra bge uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
-```
-
-Run a single API process. Local Qdrant stores data at `apps/api/.data/qdrant`.
-Use distinct directories for separate databases. Changing encoder or chunk
-settings selects a separate collection. Existing material is indexed on the
-first relevant search. No CUDA installation or Qdrant server is required.
-
-### Optional online research
-
-Internet access is required for new external searches. With `OFFLINE_MODE=false`,
-the web and academic search APIs and combined evidence endpoint can send your
-query online. DDGS is unofficial. Respect search engine terms and restrictions.
-Rate limits, CAPTCHAs or changes in result markup can interrupt it.
-Only use optional providers when access is free and no paid credits are needed. A search sends the query to
-the selected providers. PDF bytes stay local.
-
-| Setting | Use |
+| Setting | Fresh setup |
 | --- | --- |
-| `WEB_PROVIDER=ddgs` | Default keyless web search using DuckDuckGo |
-| `ACADEMIC_PROVIDER=free` | Default keyless arXiv and Crossref. Use `crossref` for Crossref alone |
-| `WEB_PROVIDER=tavily` | Set `TAVILY_API_KEY` and choose `TAVILY_DEPTH=basic` or `advanced` |
-| `ACADEMIC_PROVIDER=openalex` | Set `OPENALEX_API_KEY` for the Works API |
-| `ACADEMIC_PROVIDER=arxiv` | No key. Set `ARXIV_CONTACT` to a contact email for the user agent |
-| `ACADEMIC_PROVIDER=both` | OpenAlex and arXiv |
-| `SEARCH_MAX_RESULTS`, `SEARCH_TIMEOUT_SECONDS`, `SEARCH_MAX_RETRIES` | Default 5 results, 12 seconds per attempt and 2 retries |
+| `OFFLINE_MODE=true` | Blocks internet research. Choose false explicitly for online queries |
+| `LLM_PROVIDER=ollama`, `LLM_MODEL=qwen2.5:3b` | Loopback `http://localhost:11434`. Optional cached 7B. `OLLAMA_CPU_ONLY=true` requests CPU |
+| `LLM_CONTEXT_TOKENS=4096`, `LLM_MAX_TOKENS=512` | One model slot, bounded timeouts and retries |
+| `EMBEDDING_PROVIDER=bge` | CPU Sentence Transformers with cached BAAI/bge-small-en-v1.5 |
+| `RETRIEVAL_TOP_K=5`, `MIN_SIMILARITY=0.2` | Standalone search defaults. Cosine similarity is a ranking score |
+| `DATABASE_URL`, `QDRANT_PATH` | `apps/api/researchhive.db` and `apps/api/.data/qdrant` |
+| `WEB_PROVIDER=ddgs`, `ACADEMIC_PROVIDER=free` | Optional internet search through unofficial DDGS and arXiv/Crossref |
+| `CORS_ORIGINS` | Exact loopback origins only. Keep secrets on the server |
 
-Online search hosts include `html.duckduckgo.com`, `api.crossref.org`, `api.tavily.com`, `api.openalex.org` and
-`export.arxiv.org`. Keep provider HTTP debug logs disabled to protect
-query parameters. See [.env.example](.env.example) for the full settings.
+DDGS can be blocked or rate limited. Respect provider terms. Optional
+Tavily and OpenAlex require their respective keys and free access. The
+optional OpenAI-compatible adapter is separate from graph execution.
+No paid fallback. Use explicit `mock` providers for controlled tests.
+[Interactive API](http://127.0.0.1:8000/docs) · [Routes and examples](docs/API.md).
 
-## Repository
+## Verify
 
-| Path | Purpose |
+| Evidence | Observed |
 | --- | --- |
-| `apps/api` | FastAPI, database, migrations, providers and tests |
-| `apps/web` | Next.js App Router, Tailwind and shadcn/ui components |
-| `scripts/check.py` | Cross-platform verification |
-| `ml/evaluation` | Versioned fixtures, offline evaluation and metrics |
-| `docs` | [Architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [decisions](docs/DECISIONS.md), [progress](docs/PROGRESS.md) |
+| Linux software checks | 120 Pytest and 6 Node tests passed. Ruff, schema check, ESLint, TypeScript, production build and Chromium flows passed |
+| Mock evaluation smoke | 3 cases, 19 measurements, 0 errors and 0 skipped |
+| Repeated mock experiment | 24 synthetic cases × 2, 290 measurements. Keyword recall@3 .909 vs mock hashing .818. Literal verifier 32/48 correct, macro F1 .533 |
+| Citation audit in that experiment | 144/144 graph references resolved. Graph exact finding-set success 0/48. Literal verifier missed every contradiction |
+| Real Qwen and pretrained BGE | **Pending** on Windows. No real accuracy, latency or comparative advantage established |
 
-## Offline document research on Windows
-
-Install Ollama and cache the models once while online. The following commands
-are opt-in downloads. The 3B model takes roughly 2 GB and the optional 7B
-roughly 5 GB of disk space. Start with 3B.
+The [evaluation guide](docs/EVALUATION.md) defines denominators, baselines,
+dataset limitations and how to record real results. Run from the root with
+servers stopped. Use an isolated environment so tests preserve the BGE install.
 
 ```powershell
-winget install --exact --id Ollama.Ollama
-[Environment]::SetEnvironmentVariable("OLLAMA_NO_CLOUD", "1", "User")
+npm.cmd --prefix apps/web ci --no-audit
+$env:UV_PROJECT_ENVIRONMENT = "$env:TEMP\researchhive-checks"
+uv run --project apps/api --locked python scripts/check.py
+uv run --project apps/api --locked python scripts/evaluate.py --mode mock --output "$env:TEMP\researchhive-smoke"
+Remove-Item Env:UV_PROJECT_ENVIRONMENT
 ```
 
-Quit Ollama from the system tray, reopen PowerShell and start the local
-server if the Windows app is not running it. Run only one server.
+## Repository and stack
 
-```powershell
-$env:OLLAMA_HOST = "127.0.0.1:11434"
-$env:OLLAMA_NO_CLOUD = "1"
-ollama serve
-```
+| Path | Contents |
+| --- | --- |
+| `apps/web` | Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, SWR and React Flow |
+| `apps/api` | FastAPI, Python 3.11, Pydantic, SQLAlchemy, Alembic, LangGraph, retrieval and tests |
+| `ml/evaluation` | [Synthetic dataset, scoring and profiling CLI](ml/evaluation/README.md) |
+| `scripts` | Windows launchers, regression checks and evaluation runner |
+| `docs` | [Design decisions](docs/DECISIONS.md), [progress](docs/PROGRESS.md), [portfolio](docs/portfolio/RESUME.md) and [release checklist](docs/RELEASE_CHECKLIST.md) |
 
-Follow [CPU setup](#optional-cpu-semantic-search) through the BGE smoke test.
-In a fresh PowerShell terminal at the repository root, skip the pull if
-`ollama list` already shows the model. Keep the previous FastAPI process stopped.
+## Boundaries and next steps
 
-```powershell
-ollama pull qwen2.5:3b
-cd apps\api
-$env:OFFLINE_MODE = "true"
-$env:HF_HUB_OFFLINE = "1"
-$env:EMBEDDING_PROVIDER = "bge"
-$env:LLM_PROVIDER = "ollama"
-$env:LLM_MODEL = "qwen2.5:3b"
-uv run --locked --extra bge python -m app.llm.smoke
-ollama ps
-uv run --locked --extra bge uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
-```
+No authentication, tenant isolation, automatic OCR or durable in-flight
+recovery. Local files contain plaintext research. Model output and internet
+content can be wrong or manipulative. Use one API process and keep services
+on loopback. Read [security](docs/SECURITY.md), [backup instructions](docs/DEPLOYMENT.md#backup-and-restore)
+and [troubleshooting](docs/TROUBLESHOOTING.md). The [roadmap](docs/ROADMAP.md)
+starts with hardware validation and failure analysis.
 
-For persistent settings copy the application variables into the root `.env`.
-Keep `HF_HUB_OFFLINE` in the shell. To try 7B, first run
-`ollama pull qwen2.5:7b` while online and change `LLM_MODEL` accordingly.
-Use only free local models. Review model-specific license terms before redistribution.
-
-**Hardware check.** The [Ollama Windows support table](https://docs.ollama.com/gpu)
-lists RX 7600 and 7600 XT. It does not explicitly list the laptop RX 7600S.
-Vulkan may provide acceleration with compatible drivers. Run `ollama ps`
-immediately after inference and inspect PROCESSOR for CPU, GPU or mixed
-offload. If detection fails, set `OLLAMA_CPU_ONLY=true` in `.env` and restart
-FastAPI to request zero GPU layers. CPU inference can be slow on the Ryzen 7
-7435HS, particularly with 7B. Reduce output length or adjust the timeout.
-BGE always runs on CPU. CUDA is unnecessary.
-
-After caching dependencies, use the production build (`npm.cmd --prefix apps/web
-run build` then `npm.cmd --prefix apps/web start`). Disconnect the internet,
-upload a PDF in Knowledge Base and use the local API for a single answer.
-Replace the query with words from your file. The example selects the latest PDF.
-
-```powershell
-$api = "http://127.0.0.1:8000/api/v1"
-$files = Invoke-RestMethod "$api/documents"
-$body = @{ query = "What does this say about storage?"; document_ids = @($files[0].id) } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "$api/retrieval/offline" -ContentType "application/json" -Body $body
-```
-
-`OFFLINE_MODE=true` blocks internet search even for combined evidence requests.
-The single-answer route uses local services. Use session execution for reports.
-PyMuPDF is dual-licensed. Follow [AGPL obligations](https://pymupdf.readthedocs.io/en/latest/about.html#license)
-for the free path and assess compatibility before sharing or serving the app.
+**Author** [Premrathour](https://github.com/Premrathour) · AI/ML engineering portfolio.
+No project license has been selected. Review [third-party terms](THIRD_PARTY_NOTICES.md)
+before redistribution, particularly PyMuPDF and model licenses.

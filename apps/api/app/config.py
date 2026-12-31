@@ -110,6 +110,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_provider(self) -> "Settings":
+        if self.llm_provider == "ollama" and self.llm_max_tokens + 256 >= self.llm_context_tokens:
+            raise ValueError("Reduce LLM_MAX_TOKENS to leave prompt space and 256 template tokens")
         local = self.ollama_base_url
         if (
             local.host not in {"localhost", "127.0.0.1", "[::1]"}

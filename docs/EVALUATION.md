@@ -1,4 +1,4 @@
-# Day 5 evaluation
+# Evaluation and reproducibility
 
 ## Scope
 
@@ -20,75 +20,53 @@ for competing reports and RH10 for a near-match with a different quantity.
 
 ## Windows
 
-Use a dedicated PowerShell window at the repository root. Keep Ollama on
-loopback with the existing `qwen2.5:3b`. Use the existing CPU BGE cache. No
-step pulls a model or needs API credentials. The target laptop has a Ryzen
-7 7435HS and Radeon RX 7600S. The owner previously observed full GPU offload.
-No laptop measurements were taken in the cloud.
+Complete [Setup](INSTALLATION.md) first. For measurements stop ResearchHive,
+leave the local daemon running and double-click **Test.bat** once per choice.
+It delegates to `scripts/day5.ps1` with local qwen2.5:3b, localhost port 11434,
+CPU BGE, offline mode, one model slot and 4096 context tokens. It never pulls
+weights. The owner's earlier direct Ollama GPU observation is separate from
+a measured backend run.
 
-If dependencies are missing or the locks changed, install them first.
+| Menu | Action | Expected evidence |
+| --- | --- | --- |
+| 1 | Environment | Python 3.11, CPU Torch, tokenizer and 384-dimensional embedding checks |
+| 2 | Ollama | Model appears in local tags |
+| 3 | Generation | Separate backend text and structured JSON checks |
+| 4 | Pdf | Temporary generated PDF, real graph, report, page and quote checks |
+| 5 | Retrieval | Compare keyword and BGE rankings |
+| 6 | Verification | Claim verdicts on fixed passages |
+| 7 | Compare | Direct, single RAG and graph |
+| 8 | Evaluate | All three smoke cases across methods |
+| 9 | Evaluate with Full | Optional 24 cases after confirmation. Can take hours on a 3B model |
 
-```powershell
-uv sync --project apps/api --locked --extra bge
-npm.cmd --prefix apps/web ci
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-```
+Options 5–9 write `ml/evaluation/results/local/` and first copy previous
+local results to `ml/evaluation/results/archive/<timestamp>/local/`.
+Review `summary.json`, `summary.csv` and `results.json` together. Check
+timestamps and exit status before interpreting results. A failed launch can
+leave the previous summary visible. Restart the workspace to view Evaluation.
+Never run concurrent writers. For repeated trials, use the optional
+`./scripts/day5.ps1 Evaluate -Full -Repeat 2` in a dedicated PowerShell
+session if local policy permits. See the [CLI reference](../ml/evaluation/README.md)
+for output roots and parameters. Older development start instructions are
+superseded by the managed launcher.
 
-If Ollama is stopped, run these in a separate window.
+## Three separate records
 
-```powershell
-$env:OLLAMA_HOST='127.0.0.1:11434'
-$env:OLLAMA_NO_CLOUD='1'
-ollama serve
-```
-
-Run these commands individually. The first checks the Python environment,
-CPU embeddings and tokenizer. The next checks the local tags list. Generation
-tests text and structured JSON through the backend. Pdf also runs a temporary
-offline graph and checks the page, quote and supported claim.
-
-```powershell
-.\scripts\day5.ps1 Environment
-.\scripts\day5.ps1 Ollama
-.\scripts\day5.ps1 Generation
-.\scripts\day5.ps1 Pdf
-ollama ps
-```
-
-For a three-case smoke across all methods run `Evaluate` once. The individual
-suites are alternatives for isolating problems. Only the latest suite for each
-mode appears on the dashboard. Archive results before starting another suite.
-
-```powershell
-.\scripts\day5.ps1 Retrieval -Full
-.\scripts\day5.ps1 Verification
-.\scripts\day5.ps1 Compare
-.\scripts\day5.ps1 Evaluate
-```
-
-Optional extended evaluation, followed by application startup:
-
-```powershell
-.\scripts\day5.ps1 Evaluate -Full -Repeat 2
-.\scripts\day5.ps1 Start
-```
-
-Start applies migrations, opens Next.js in a separate window and serves one
-FastAPI worker. Stop both with Ctrl+C. Visit `http://127.0.0.1:3000/evaluation`.
-Use the [CLI](../ml/evaluation/README.md) for custom output folders.
-The PowerShell process sets offline variables for this session. Keep private
-documents out of evaluation. Stop existing servers before startup and back
-up your database before migrations.
-
-- Missing model or network error — check `ollama list`, loopback availability
-  and the configured tag. No fallback is used.
-- Missing encoder — check the CPU extra and cached weights. Follow the
-  [opt-in setup](../README.md#optional-cpu-semantic-search) only if needed.
-- Errors or partial results — inspect per-case status, warnings and usage.
-  Start with smoke mode. Check each supported conclusion manually. A missing
-  summary appears as **Not Yet Evaluated**.
-- If script execution is restricted, use the documented Python commands
-  directly under the existing virtual environment. Follow local policy.
+1. **Software checks** are listed in [Progress](PROGRESS.md). They exercise
+   behavior with isolated data and fixtures.
+2. **Deterministic mock results** below characterize wiring, scoring and failure
+   modes. The Day 6 smoke used a separate output root and produced 19
+   measurements without errors or skips. It did not replace the full run.
+3. **Real Qwen and BGE results remain pending.** After local validation,
+   preserve the raw directory, source SHA, dataset hash, Python, torch,
+   Ollama version, model digest, quantization, `ollama ps` observation,
+   hardware, execution date and launch options. Match each result to its
+   case and evidence, including RH02 and RH17. Record all errors and skips.
+   Add a separate dated real-results table here with K, denominators, sample
+   counts, verifier confusion matrix, citation validity, exact success,
+   warm median and p95. Label smoke versus full. Only then replace the
+   pending README row with a link and selected observed numbers. Keep mock
+   results labelled and never extrapolate three questions to the full dataset.
 
 ## Methodology
 

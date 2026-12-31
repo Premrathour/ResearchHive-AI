@@ -39,7 +39,7 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B"]
 
 [project.optional-dependencies]
-bge = ["sentence-transformers>=5.1,<6", "torch>=2.8,<2.13"]
+bge = ["sentence-transformers>=5.1,<6", "torch>=2.13,<2.14"]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }

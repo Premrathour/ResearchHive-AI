@@ -60,7 +60,7 @@ ESLint 9 compatibility and do not yet declare ESLint 10 support.
 - The cloud proxy returned HTTP 403 for the Hugging Face model configuration.
   Pretrained BGE weights were unavailable. The random CPU fixture checks wiring
   only. The default mock encoder uses token overlap. Neither validates semantic
-  quality. See [Windows setup](../README.md#optional-cpu-semantic-search).
+  quality. See [Windows setup](INSTALLATION.md).
 - Tested on Linux. Windows instructions remain unexecuted. OCR, multi-process
   Qdrant access, authentication and public hosting remain out of scope.
 
@@ -155,7 +155,7 @@ asyncio.run(verify())
   testing. The cloud did not access the laptop, run pretrained BGE or test
   real local inference. No live search or paid service was called. No model
   was downloaded. The owner-reported GPU observation remains separate.
-- Run the [Windows check](../README.md#windows-model-check)
+- Run the [Windows check](EVALUATION.md#windows)
   on the model host. Review the actual wording as well as the citation check.
 
 ## Day 4 — Research dashboard
@@ -194,7 +194,7 @@ asyncio.run(verify())
   all eight screens fit both widths. The frontend checks passed again.
 - Windows, pretrained BGE, live web providers and the laptop's Ollama daemon
   were outside this cloud test. No models were downloaded or paid APIs used.
-  Follow the [Windows check](../README.md#windows-model-check) for real inference.
+  Follow the [Windows check](EVALUATION.md#windows) for real inference.
 
 ## Day 5 — Evaluation and integration
 
@@ -211,7 +211,7 @@ asyncio.run(verify())
   backend rerun after the verifier CLI update also passed all 113 tests.
   No failed or skipped automated tests. Added CI because this checkout had
   no workflow. Parsed its YAML and ran checks and the mock smoke locally.
-  Hosted GitHub Actions execution is unverified.
+  [Hosted Day 5 run](https://github.com/Premrathour/ResearchHive-AI/actions/runs/53027069394) subsequently passed.
 - Linux Chromium with the production build and real API covered a two-page
   PDF, Deep submission, citation navigation, Markdown and print exports,
   history, duplicate uploads, deletion, cancellation, SSE recovery, a 503
@@ -227,8 +227,30 @@ asyncio.run(verify())
   GPU tests or real inference in the cloud. No new model downloads. Run
   the local checks before publishing any model quality or latency claims.
 
-## Next — Day 6, awaiting instruction
+## Day 6 — Candidate preparation
 
-Keep the local-only default and separate mock and local artifacts. Review
-the Windows smoke results, incorrect support decisions, licensing and
-remaining limits before preparing release materials. No public deployment.
+- Branched from a109ebc after confirming all earlier commits are ancestors.
+  Added root Windows launchers, offline defaults, token-budget validation,
+  managed service ownership, archived evaluations, optional Docker packaging,
+  Node 24 actions, a mock screenshot gallery and portfolio materials.
+- Linux base install from the lock, Ruff and Alembic upgrade/schema checks
+  passed. Pytest passed **120 tests** with zero failures and skips. Mock
+  provider smoke, ESLint, TypeScript, **6 Node tests** and Next production
+  build passed. Node warned about module type inference for agents.ts.
+- Real SQLite, Qdrant, PyMuPDF and LangGraph with mock models and providers
+  passed desktop and mobile Chromium checks. Covered duplicate and invalid
+  uploads, citations, copy, Markdown, print, SSE interruption and deduplication,
+  inert HTML, cancellation, 503 recovery, deletion, history and dashboard.
+  After supervisor shutdown and restart the report retained its page 2
+  citation and all 22 saved events. Ten demo captures are in [assets](assets/README.md).
+- Mock smoke completed 19 measurements over three cases and the extra
+  mixed-source exercise with zero errors or skipped executions. Day 5
+  repeated mock artifacts were preserved.
+- Static PowerShell grammar and entry-point checks passed. Compose validation
+  and Dockerfile build checks passed with no warnings. Images were not built
+  or run. A scratch context export confirmed both build allowlists excluded runtime data. See [dependency review](SECURITY.md#dependency-checks) for registry
+  limits and changes to the CPU extra.
+- **Pending** Windows setup and process control, updated CPU runtime, real
+  Ollama and BGE inference, real evaluation, licensing and publication
+  approval. No public deployment, live research, model pulls or paid calls.
+  Follow the [release gates](RELEASE_CHECKLIST.md) after Day 6.

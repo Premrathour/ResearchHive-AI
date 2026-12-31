@@ -7,10 +7,17 @@ flowchart LR
     API -->|request scoped session| ORM[SQLAlchemy]
     ORM --> DB[(SQLite)]
     Alembic -->|schema changes| DB
-    Smoke[Provider smoke CLI] --> Factory[Provider selection]
+    API -->|explicit start| Graph[LangGraph and eight agents]
+    Graph --> Tools[Selected retrieval services]
+    Tools --> Vector[(Local Qdrant)]
+    Tools --> ORM
+    Graph --> Factory[Provider selection]
+    Graph --> Report[Validated Markdown and evidence]
+    Report --> ORM
+    Smoke[Provider smoke CLI] --> Factory
     Factory -->|default| Local[Ollama on loopback]
     Factory -->|tests| Mock[Deterministic fixture]
-    Factory -->|explicit live opt-in| Live[OpenAI-compatible HTTP]
+    Smoke -->|optional outside graph| Live[OpenAI-compatible HTTP]
 ```
 
 Next.js serves the landing page and workspace. The API persists a pending
@@ -75,6 +82,7 @@ flowchart TD
     QueryVector --> Rank[Scoped cosine search]
     Vectors --> Rank
     Rank --> Evidence[Threshold, deduplication and provenance]
+    Evidence -->|Explicit graph or offline answer| Generation[Bounded local generation]
 ```
 
 - Revision `0002` adds source type, provider, score and JSON metadata.
@@ -185,18 +193,22 @@ sequenceDiagram
     actor User
     participant UI as Next.js workspace
     participant API as FastAPI
+    participant Graph as Background LangGraph run
     participant DB as SQLite
     User->>UI: Choose sources and start
     UI->>API: POST sessions
     API-->>UI: Pending UUID
     UI->>API: POST start with selected tools and PDF IDs
+    API->>Graph: Schedule one task
     API-->>UI: Accepted
     UI->>API: GET status and open SSE
     loop Until terminal event
-        API->>DB: Persist operational events
+        Graph->>DB: Persist agent events and task results
+        API->>DB: Read new events
         API-->>UI: Replay and stream event UUIDs
         UI->>UI: Update React Flow and timeline
     end
+    Note over Graph,DB: Successful completion commits report, claims and evidence with final events
     UI->>API: Read report, sources, claims and evidence
     User->>UI: Select citation
     UI->>UI: Resolve label to source, passage and claims
@@ -248,3 +260,7 @@ usage only during evaluation. Worker threads inherit the context via
 The two fixed summary paths under `ml/evaluation/results` are read on demand
 by the Next.js server. Opening the dashboard never launches inference.
 See [evaluation](EVALUATION.md) for scoring and interpretation.
+
+## Release topology
+
+See the [Windows deployment diagram](DEPLOYMENT.md#recommended-topology) for process ownership, persistent paths and optional container boundaries.

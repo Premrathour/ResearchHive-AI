@@ -39,7 +39,7 @@ Push-Location $api
 try {
     switch ($Action) {
         'Environment' {
-            Get-Command uv, node, npm.cmd, ollama | Select-Object Name,Source
+            Get-Command -Name @('uv','node','npm.cmd','ollama') | Select-Object -Property @('Name','Source')
             Invoke-HivePython -c 'import sys,torch,fastapi,langgraph,pymupdf,sentence_transformers,qdrant_client; print(sys.version,torch.__version__); sys.exit(0 if sys.version_info[:2]==(3,11) and torch.version.cuda is None else 1)'
             Invoke-HivePython -m app.rag.smoke
             if (!(Test-Path (Join-Path $web 'node_modules\next'))) { throw 'Run npm.cmd --prefix apps/web ci first.' }
@@ -58,6 +58,15 @@ try {
             $suite = @{ Retrieval='retrieval'; Verification='verify'; Compare='compare'; Evaluate='all' }
             $options = @((Join-Path $root 'scripts\evaluate.py'), '--mode','local','--suite',$suite[$Action], '--repeat', $Repeat)
             if ($Full) { $options += '--full' }
+            $results = Join-Path $root 'ml\evaluation\results'
+            $local = Join-Path $results 'local'
+            if (Test-Path -LiteralPath $local) {
+                $archive = Join-Path $results ("archive\" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+                [IO.Directory]::CreateDirectory($archive) | Out-Null
+                Copy-Item -LiteralPath $local -Destination $archive -Recurse
+                Write-Host "Previous evaluation copied to $archive"
+            }
+            Write-Host "Evaluation output directory: $local"
             Invoke-HivePython @options
         }
     }

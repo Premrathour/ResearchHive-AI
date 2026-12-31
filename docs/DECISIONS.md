@@ -111,3 +111,19 @@ terms for free use and review licensing before distribution.
 - **Local artifact dashboard.** Keep summaries separate from case traces.
   Read fixed files on the Next.js server. Avoid a new database, analytics
   account, hosted inference dependency or browser-side file access.
+
+## Day 6 decisions
+
+- Native Windows keeps the existing Ollama daemon on loopback, avoids image
+  downloads and permits offline starts after initial setup. Optional Docker
+  uses host networking only on compatible, verified hosts.
+- Setup creates private offline BGE defaults only for new installations.
+  Bare Python settings retain the lightweight development defaults. Start
+  shows active providers and fails on unavailable required models.
+- The launchers validate a per-run identity and signal a private supervisor.
+  Windows job ownership covers child processes without killing by image name.
+  Ollama is independent. The trade-off is one managed workspace per checkout.
+- Keep the base CI environment free of weights. An updated CPU lock addresses
+  upstream advisories. Actual BGE and Windows checks remain release gates.
+- A candidate is a review point. Publishing stable requires observed local
+  results, license review and separate owner approval.

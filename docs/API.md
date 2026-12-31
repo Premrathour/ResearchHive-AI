@@ -26,6 +26,15 @@ A session response includes `id`, `question`, `mode`, `status`, `created_at`
 and `updated_at`. An event includes `id`, `session_id`, `agent`, `event_type`,
 `message` and both timestamps.
 
+## Release profile
+
+After native startup, check `GET /health` directly and through
+`http://127.0.0.1:3000/api/v1/health`. Fresh setup uses offline Ollama and
+CPU BGE. Read `/config` and `/retrieval/config` for the effective settings.
+Keep all API clients on a trusted machine. No authentication is provided.
+Foreign browser writes return 403. The evaluation dashboard reads local
+files server-side and has no public evaluation API.
+
 ## PowerShell example
 
 This creates one local session and reads it back.

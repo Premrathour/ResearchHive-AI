@@ -15,13 +15,14 @@ jobs:
       WEB_PROVIDER: mock
       ACADEMIC_PROVIDER: mock
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - uses: astral-sh/setup-uv@v6
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@v7
         with:
           version: "0.13.9"
       - run: uv python install 3.11
@@ -29,3 +30,7 @@ jobs:
       - run: npm ci --prefix apps/web --no-audit
       - run: uv run --project apps/api --locked python scripts/check.py
       - run: uv run --project apps/api --locked python scripts/evaluate.py --mode mock
+      - run: docker compose config --quiet
+      - name: Parse Windows launchers without running installers
+        shell: pwsh
+        run: ./scripts/check-launchers.ps1

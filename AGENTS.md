@@ -14,8 +14,8 @@ into structured, evidence-backed reports.
   register accounts, or purchase anything. Ask before substantial installations
   or large downloads. No CUDA packages. Use CPU when GPU support is uncertain.
 - Prioritize functional, tested software and keep the architecture simple.
-- Implement only the phase the user explicitly requests. Day 5 adds the
-  offline evaluation suite. Wait for explicit Day 6 instructions before release work.
+- Implement only the phase the user explicitly requests. Day 6 prepares a release
+  candidate. Stop there until the owner authorizes further work.
 
 ## Required capabilities
 
@@ -46,7 +46,7 @@ into structured, evidence-backed reports.
 | Real-time communication | Server-sent events (SSE) |
 | Visualization | React Flow |
 | Testing | Pytest, Node test runner and browser verification |
-| Deployment | Docker |
+| Deployment | Local Windows with existing Ollama. Optional Docker host mode |
 
 ## Development roadmap
 
@@ -145,6 +145,19 @@ into structured, evidence-backed reports.
 - Keep `ml/evaluation/results` ignored. Profile timings and counts only.
   Run the Windows steps in `docs/EVALUATION.md` on the model host before
   reporting real-model scores. Never infer GPU performance from mock timing.
+
+## Release boundary
+
+- Keep Setup, Start, Stop and Test in sync with scripts/windows.ps1. Read
+  docs/INSTALLATION.md and docs/RELEASE_CHECKLIST.md before release changes.
+- Never overwrite an existing .env, pull a model automatically or use global
+  process kills. Preserve data, offline defaults and CPU-only dependency locks.
+- Keep the local model and Windows validation pending until measured on the
+  target laptop. A static check or Linux CI cannot certify Windows.
+- Request explicit approval for commits, pushes, merges, branch defaults,
+  repository metadata, licensing and publication. No stable tag before review.
+- Use a separate UV_PROJECT_ENVIRONMENT for base checks on a BGE workstation
+  so synchronizing the base environment cannot remove the CPU extra.
 
 ## Phase completion
 
