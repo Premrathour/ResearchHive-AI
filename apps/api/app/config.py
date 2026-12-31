@@ -101,6 +101,8 @@ class Settings(BaseSettings):
         origins = []
         for value in values:
             url = TypeAdapter(HttpUrl).validate_python(value)
+            if url.host not in {"localhost", "127.0.0.1", "[::1]"}:
+                raise ValueError("CORS requires a loopback origin")
             if url.path != "/" or url.username or url.password or url.query or url.fragment:
                 raise ValueError("Expected an HTTP(S) origin without a path or credentials")
             origins.append(str(url).rstrip("/"))

@@ -14,6 +14,25 @@ no account, API key, hosted database, billing service or GPU.
 | `/history` | Filter by question, status and mode, sort, page through results and confirm deletion |
 | `/knowledge` | Drop a PDF, inspect metadata and search selected passages |
 | `/architecture`, `/settings` | Explore the graph, check active providers and budgets, switch themes |
+| `/evaluation` | Inspect measured retrieval, verification, citation and timing summaries |
+
+## Day 5 evaluation
+
+From the repository root, run the three-case mock check or the repeated
+24-case evaluation. See [methodology and actual results](docs/EVALUATION.md)
+and [CLI options](ml/evaluation/README.md). No API keys are required.
+
+```powershell
+uv run --project apps/api --locked python scripts/evaluate.py
+uv run --project apps/api --locked python scripts/evaluate.py --full --repeat 2
+```
+
+With the CPU extra installed and both models cached, use
+`.\scripts\day5.ps1 Evaluate` for the local smoke and
+`.\scripts\day5.ps1 Start` to serve the offline workspace.
+See [Windows prerequisites and commands](docs/EVALUATION.md#windows).
+The dashboard reads the latest local and mock summaries separately. Generated
+artifacts stay outside Git. Mock results do not measure Qwen or BGE.
 
 ## Windows setup
 
@@ -26,10 +45,10 @@ winget install --id OpenJS.NodeJS.LTS -e
 winget install --id astral-sh.uv -e
 ```
 
-For a new checkout after the Day 4 branch is published, run these commands.
+For a new checkout after the Day 5 branch is published, run these commands.
 
 ```powershell
-git clone --branch feature/day-04-frontend https://github.com/Premrathour/ResearchHive-AI.git
+git clone --branch feature/day-05-evaluation https://github.com/Premrathour/ResearchHive-AI.git
 cd ResearchHive-AI
 ```
 
@@ -37,9 +56,9 @@ For an existing checkout, save any local changes first. Run from its root.
 
 ```powershell
 git status --short
-git fetch origin feature/day-04-frontend:refs/remotes/origin/feature/day-04-frontend
-git switch feature/day-04-frontend
-git pull --ff-only origin feature/day-04-frontend
+git fetch origin feature/day-05-evaluation:refs/remotes/origin/feature/day-05-evaluation
+git switch feature/day-05-evaluation
+git pull --ff-only origin feature/day-05-evaluation
 ```
 
 Stop any running API and back up existing data before migration. From the
@@ -268,7 +287,7 @@ query parameters. See [.env.example](.env.example) for the full settings.
 | `apps/api` | FastAPI, database, migrations, providers and tests |
 | `apps/web` | Next.js App Router, Tailwind and shadcn/ui components |
 | `scripts/check.py` | Cross-platform verification |
-| `ml/evaluation` | Reserved for future evaluations |
+| `ml/evaluation` | Versioned fixtures, offline evaluation and metrics |
 | `docs` | [Architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [decisions](docs/DECISIONS.md), [progress](docs/PROGRESS.md) |
 
 ## Offline document research on Windows

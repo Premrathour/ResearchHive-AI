@@ -221,3 +221,30 @@ sequenceDiagram
 - Upload progress measures sent bytes. Indexing has a separate processing
   state. The optional loopback Ollama probe checks model presence without
   inference. It never returns credentials, storage paths or server addresses.
+
+## Day 5 measurement path
+
+```mermaid
+flowchart LR
+    Data[Fixed pages and cases] --> PDFs[Generated PDFs]
+    PDFs --> Index[Temporary SQLite and Qdrant]
+    Index --> Rank[Keyword and vector comparison]
+    Index --> Single[Single RAG]
+    Index --> Graph[Production LangGraph workflow]
+    Data --> Check[Fixed claim and evidence pairs]
+    Check --> Verify[Verification Agent]
+    Data --> Direct[Question only]
+    Rank & Single & Graph & Verify & Direct --> Score[Independent deterministic scoring]
+    Score --> Results[Local JSON and CSV]
+    Results -->|Summary only| Dashboard[Next.js evaluation page]
+```
+
+The CLI owns a separate engine and one locked index for the whole experiment.
+It uses the application parser, index, graph, ledger and verification code.
+Separate API and browser tests exercise transport, lifecycle and SSE. A
+context-local collector records timings, counts and available Ollama token
+usage only during evaluation. Worker threads inherit the context via
+`asyncio.to_thread`. Timings can nest or overlap across concurrent branches.
+The two fixed summary paths under `ml/evaluation/results` are read on demand
+by the Next.js server. Opening the dashboard never launches inference.
+See [evaluation](EVALUATION.md) for scoring and interpretation.

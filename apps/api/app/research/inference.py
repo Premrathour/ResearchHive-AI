@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from app.config import Settings
 from app.llm import MockProvider, get_provider
 from app.llm.base import LLMProvider, ProviderError, T
+from app.profiling import current
 from app.rag.schemas import Passage
 from app.research.state import Analysis, Assessment, Plan
 
@@ -68,7 +69,7 @@ class Inference:
         prefix = RULES + instruction + "\n"
         width = 1400
         while True:
-            if passages:
+            if passages is not None:
                 data["passages"] = [
                     {"id": key, "text": clip(p.text, width)} for key, p in passages.items()
                 ]
@@ -84,6 +85,8 @@ class Inference:
         async with self.slot:
             for attempt in range(2):
                 try:
+                    if profile := current.get():
+                        profile.calls += 1
                     result = await provider.generate_json(prompt, schema)
                     return result.output
                 except ProviderError as exc:

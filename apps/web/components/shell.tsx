@@ -1,6 +1,7 @@
 "use client";
 import {
   BookOpen,
+  ChartColumn,
   ChevronRight,
   FileText,
   History,
@@ -32,6 +33,7 @@ const navigation = [
   { label: "Research History", href: "/history", icon: History },
   { label: "Knowledge Base", href: "/knowledge", icon: BookOpen },
   { label: "Agent Architecture", href: "/architecture", icon: Network },
+  { label: "Evaluation", href: "/evaluation", icon: ChartColumn },
   { label: "Settings", href: "/settings", icon: Settings2 },
 ];
 function Sidebar({ close }: { close?: () => void }) {

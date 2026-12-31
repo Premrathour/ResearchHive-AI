@@ -14,8 +14,8 @@ into structured, evidence-backed reports.
   register accounts, or purchase anything. Ask before substantial installations
   or large downloads. No CUDA packages. Use CPU when GPU support is uncertain.
 - Prioritize functional, tested software and keep the architecture simple.
-- Implement only the phase the user explicitly requests. Day 4 integrates the
-  web dashboard. Wait for explicit Day 5 instructions before evaluation work.
+- Implement only the phase the user explicitly requests. Day 5 adds the
+  offline evaluation suite. Wait for explicit Day 6 instructions before release work.
 
 ## Required capabilities
 
@@ -133,6 +133,18 @@ into structured, evidence-backed reports.
   from similarity or treat model availability as a successful inference.
 - Run `npm test` from `apps/web` for graph and URL regression tests. Test
   desktop and narrow screens, both themes and a PDF flow after UI changes.
+
+## Evaluation
+
+- Run `uv run --project apps/api --locked python scripts/evaluate.py` from
+  the root for the mock smoke. Use temporary SQLite and vector data. No
+  network search, hosted grader or model pull belongs in CI.
+- Keep gold labels outside prompts. Version corpus changes, track the seed
+  and compare identical questions. Preserve failed, skipped and undefined
+  measurements. Do not equate valid links with semantically correct claims.
+- Keep `ml/evaluation/results` ignored. Profile timings and counts only.
+  Run the Windows steps in `docs/EVALUATION.md` on the model host before
+  reporting real-model scores. Never infer GPU performance from mock timing.
 
 ## Phase completion
 

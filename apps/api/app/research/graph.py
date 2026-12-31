@@ -10,6 +10,7 @@ from sqlalchemy import Engine
 
 from app.llm.base import ProviderError
 from app.models import Status
+from app.profiling import timed
 from app.rag.index import VectorIndex
 from app.rag.providers import SearchProviders
 from app.rag.schemas import Kind
@@ -52,7 +53,8 @@ class Workflow:
             if tasks:
                 self.ledger.tasks(tasks, Status.running)
             try:
-                result = await work(state)
+                with timed(name):
+                    result = await work(state)
             except Exception:
                 self.ledger.emit(name, "agent_failed", f"{name.capitalize()} failed.")
                 if name not in BRANCHES:
@@ -144,7 +146,8 @@ class Workflow:
                             ],
                         )
                     self.ledger.emit("report", "agent_started", "Saving partial results.")
-                    self.snapshot.update(await self.report(self.snapshot))
+                    with timed("report"):
+                        self.snapshot.update(await self.report(self.snapshot))
         return self.snapshot
 
 

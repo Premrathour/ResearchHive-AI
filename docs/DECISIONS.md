@@ -91,3 +91,23 @@ terms for free use and review licensing before distribution.
   External LLM adapters cannot execute the graph. The LangGraph dependency
   includes the LangSmith client, but tracing is disabled for each run. No
   LangSmith account, server or key is used.
+
+## Day 5 decisions
+
+- **Separate quality from wiring.** Use fixed page labels, a labelled claim
+  check and a deterministic link audit. A valid reference can still support
+  a wrong or irrelevant answer. Preserve exact predictions for human review.
+- **Comparable local workloads.** Keep one Qwen slot, 4,096 context tokens,
+  a 512-token output limit and small evidence batches. Measure extra graph
+  calls instead of hiding their cost. Test three cases before all 24.
+- **Cache only completed index IDs.** Qdrant marker counts repeated on every
+  search. Cache up to 1,024 immutable IDs under the existing lock. Invalidate
+  on deletion, close or capacity. No document text or model replies are
+  cached here. Cross-process updates remain unsupported.
+- **Defend the browser boundary.** CORS alone does not prevent simple writes.
+  Restrict browser origins to loopback and reject foreign writes before parsing.
+  Explicitly bound standalone offline prompts in UTF-8 bytes, including JSON
+  escapes, the output allowance and template reserve.
+- **Local artifact dashboard.** Keep summaries separate from case traces.
+  Read fixed files on the Next.js server. Avoid a new database, analytics
+  account, hosted inference dependency or browser-side file access.

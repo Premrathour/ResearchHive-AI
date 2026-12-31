@@ -1,0 +1,31 @@
+name: Local-first checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      HF_HUB_OFFLINE: "1"
+      LANGSMITH_TRACING: "false"
+      LLM_PROVIDER: mock
+      EMBEDDING_PROVIDER: mock
+      WEB_PROVIDER: mock
+      ACADEMIC_PROVIDER: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.9"
+      - run: uv python install 3.11
+      - run: uv sync --project apps/api --locked
+      - run: npm ci --prefix apps/web --no-audit
+      - run: uv run --project apps/api --locked python scripts/check.py
+      - run: uv run --project apps/api --locked python scripts/evaluate.py --mode mock

@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.config import Settings
 from app.llm.base import Generation, ProviderError, T, Usage
+from app.profiling import current
 
 
 class Reply(BaseModel):
@@ -29,6 +30,9 @@ class OllamaProvider:
             "temperature": 0,
             "num_ctx": cfg.llm_context_tokens,
         }
+        profile = current.get()
+        if profile:
+            options["seed"] = profile.seed
         if cfg.ollama_cpu_only:
             options["num_gpu"] = 0
         payload = {"model": cfg.llm_model, "prompt": prompt, "options": options, "stream": False}
@@ -41,11 +45,22 @@ class OllamaProvider:
             for attempt in range(cfg.llm_max_retries + 1):
                 try:
                     async with asyncio.timeout(cfg.llm_timeout_seconds):
+                        if profile:
+                            profile.attempts += 1
                         response = await client.post(url, json=payload)
                     if response.status_code == 404:
                         raise ProviderError("model_not_found")
                     if response.is_success:
                         result = Reply.model_validate_json(response.content)
+                        if profile and (
+                            result.prompt_eval_count is not None or result.eval_count is not None
+                        ):
+                            profile.usage.append(
+                                Usage(
+                                    prompt_tokens=result.prompt_eval_count,
+                                    completion_tokens=result.eval_count,
+                                )
+                            )
                         if not result.done or result.done_reason == "length":
                             raise ProviderError("incomplete")
                         return result

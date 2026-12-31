@@ -33,3 +33,6 @@ model-cache/
 *.pth
 *.onnx
 pytorch_model*.bin
+
+# Local evaluation artifacts
+/ml/evaluation/results/

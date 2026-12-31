@@ -28,8 +28,8 @@ def main() -> None:
             QDRANT_PATH=str(Path(directory) / "vectors"),
         )
         for args in [
-            ["ruff", "check", ".", "../../scripts"],
-            ["ruff", "format", "--check", ".", "../../scripts"],
+            ["ruff", "check", ".", "../../scripts", "../../ml/evaluation"],
+            ["ruff", "format", "--check", ".", "../../scripts", "../../ml/evaluation"],
             ["alembic", "upgrade", "head"],
             ["alembic", "check"],
             ["pytest", "-q"],

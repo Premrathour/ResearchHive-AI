@@ -1,5 +1,6 @@
 """Run with uv run --locked --extra bge python -m app.research.verify_local."""
 
+import argparse
 import asyncio
 import os
 import time
@@ -28,7 +29,7 @@ def require(condition: bool, message: str) -> None:
         raise SystemExit("FAIL — " + message)
 
 
-async def inference(settings: Settings) -> None:
+async def inference(settings: Settings, *, tags_only: bool = False) -> None:
     provider = get_provider(settings)
     require(isinstance(provider, OllamaProvider), "Select LLM_PROVIDER=ollama")
     try:
@@ -38,6 +39,8 @@ async def inference(settings: Settings) -> None:
             names = {m["name"] for m in r.json()["models"]}
         require(settings.llm_model in names, "Configured model is absent from ollama list")
         print("Ollama available ·", settings.llm_model)
+        if tags_only:
+            return
         text = await provider.generate_text("Respond briefly with a greeting.")
         require(bool(text.strip()), "Empty text response")
         print("Backend text generation passed.")
@@ -99,6 +102,14 @@ def verify_report(client: TestClient, seconds: float) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", choices=["tags", "generation", "pdf"], default="pdf")
+    check = parser.parse_args().check
+    if check != "pdf":
+        asyncio.run(
+            inference(Settings(offline_mode=True, llm_provider="ollama"), tags_only=check == "tags")
+        )
+        return
     os.environ["HF_HUB_OFFLINE"] = "1"
     started = time.perf_counter()
     with TemporaryDirectory() as root:

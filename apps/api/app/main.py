@@ -63,7 +63,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request_id = str(uuid4())
         fields = {"request_id": request_id, "method": request.method}
         try:
-            if request.method == "POST" and request.url.path.rstrip("/") == "/api/v1/documents":
+            # CORS controls response visibility. Reject foreign form writes before parsing.
+            origin = request.headers.get("origin")
+            if (
+                request.method not in {"GET", "HEAD", "OPTIONS"}
+                and origin is not None
+                and origin not in settings.cors_origins
+                and not (
+                    request.url.hostname in {"localhost", "127.0.0.1", "::1"}
+                    and origin == str(request.base_url).rstrip("/")
+                )
+            ):
+                response = error(403, "origin_denied", "Request origin is not permitted")
+            elif request.method == "POST" and request.url.path.rstrip("/") == "/api/v1/documents":
                 length = request.headers.get("content-length", "")
                 if not length.isdecimal():
                     response = error(411, "length_required", "Content-Length required")

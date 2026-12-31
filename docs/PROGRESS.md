@@ -196,8 +196,39 @@ asyncio.run(verify())
   were outside this cloud test. No models were downloaded or paid APIs used.
   Follow the [Windows check](../README.md#windows-model-check) for real inference.
 
-## Next — Day 5, awaiting instruction
+## Day 5 — Evaluation and integration
 
-Verify the local model path first. Evaluate retrieval and citation quality
-on reproducible examples and measure performance separately for mock and
-real providers. Keep offline scope, partial reports and evidence IDs intact.
+- Added the project-specific 24-case corpus, controlled keyword, Qdrant,
+  verification and architecture experiments, local profiling and a read-only
+  Evaluation page. Windows entry points are in [Evaluation](EVALUATION.md).
+- Rejected foreign browser writes, restricted CORS to loopback and bounded
+  standalone offline prompts. Cached completed index IDs with invalidation.
+  The same mock queries gave warm vector medians of 6.50 ms before and
+  4.29 ms after this change. The rankings and graph claims matched.
+- Baseline passed 91 backend tests. The complete check passed 113 Pytest
+  tests, six Node tests, Ruff lint and format, Alembic upgrade and schema
+  comparison, mock smoke, ESLint, TypeScript and production build. A separate
+  backend rerun after the verifier CLI update also passed all 113 tests.
+  No failed or skipped automated tests. Added CI because this checkout had
+  no workflow. Parsed its YAML and ran checks and the mock smoke locally.
+  Hosted GitHub Actions execution is unverified.
+- Linux Chromium with the production build and real API covered a two-page
+  PDF, Deep submission, citation navigation, Markdown and print exports,
+  history, duplicate uploads, deletion, cancellation, SSE recovery, a 503
+  retry and responsive layouts. Injected four duplicate frames into a replay
+  with 22 persisted events. The UI retained 22 entries. Controlled HTML in
+  the saved-report response stayed inert. Dashboard values matched the mock
+  summary and real inference showed Not Yet Evaluated.
+- The repeated mock evaluation completed 290 measurements with zero errors
+  or dependency skips. The fixture verifier missed all contradictions.
+  All 144 graph references resolved. The graph and single RAG mock both
+  failed exact answer-set matching on every case. See [measured results](EVALUATION.md#observed-results--linux-mock-run).
+- No live providers, laptop access, PowerShell execution, pretrained BGE,
+  GPU tests or real inference in the cloud. No new model downloads. Run
+  the local checks before publishing any model quality or latency claims.
+
+## Next — Day 6, awaiting instruction
+
+Keep the local-only default and separate mock and local artifacts. Review
+the Windows smoke results, incorrect support decisions, licensing and
+remaining limits before preparing release materials. No public deployment.
