@@ -1,4 +1,4 @@
-import { request } from "./api";
+import { request, sendFile } from "./api";
 
 export interface LibraryDocument {
   id: string;
@@ -8,6 +8,9 @@ export interface LibraryDocument {
   ocr_pages: number[];
   page_count: number;
   size_bytes: number;
+  created_at: string;
+  sha256: string;
+  details: Record<string, string>;
 }
 
 export interface Passage {
@@ -29,18 +32,29 @@ export interface Retrieval {
 export interface RetrievalConfig {
   embedding_provider: Retrieval["embedding_provider"];
   max_pdf_mb: number;
+  offline_mode: boolean;
+  embedding_model: string | null;
+  web_provider: string;
+  academic_provider: string;
+  quick_budget: Budget;
+  deep_budget: Budget;
+  ollama_status: "available" | "missing_model" | "unreachable" | null;
 }
 
+export interface Budget {
+  objectives: number;
+  sources: number;
+  chunks: number;
+  seconds: number;
+  additional: number;
+}
+export const retrievalConfig = "/retrieval/config?check_ollama=true";
 export const documents = "/documents";
 
-export async function uploadPdf(file: File) {
+export function uploadPdf(file: File, progress: (percent: number) => void) {
   const body = new FormData();
   body.append("file", file);
-  return request<LibraryDocument>(documents, {
-    method: "POST",
-    body,
-    signal: AbortSignal.timeout(120000),
-  });
+  return sendFile<LibraryDocument>(documents, body, progress);
 }
 
 export function retrieve(query: string, selected: string[], session: string) {

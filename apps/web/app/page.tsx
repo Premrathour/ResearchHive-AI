@@ -1,133 +1,252 @@
-"use client";
-
-import { ArrowRight, Layers, LoaderCircle, Zap } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
-import { useSWRConfig } from "swr";
-import { Suggestions } from "@/components/suggestions";
+import Link from "next/link";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpenCheck,
+  FileStack,
+  GitFork,
+  Network,
+  ShieldCheck,
+  Waypoints,
+} from "lucide-react";
+import {
+  siGithub,
+  siOllama,
+  siNextdotjs,
+  siFastapi,
+  siQdrant,
+  siLanggraph,
+  siSqlite,
+} from "simple-icons";
+import { Brand } from "@/components/brand";
+import { HiveIllustration } from "@/components/hive-illustration";
+import { ThemeToggle } from "@/components/shell";
 import { Button } from "@/components/ui/button";
-import { createSession, sessions, type Mode } from "@/lib/api";
+import { repository } from "@/lib/api";
 
-export default function NewResearch() {
-  const router = useRouter();
-  const { mutate } = useSWRConfig();
-  const input = useRef<HTMLTextAreaElement>(null);
-  const [question, setQuestion] = useState("");
-  const [mode, setMode] = useState<Mode>("quick");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving) return;
-    if (!question.trim()) {
-      setError("Enter a research question first.");
-      input.current?.focus();
-      return;
-    }
-    setSaving(true);
-    setError("");
-    try {
-      const session = await createSession(question.trim(), mode);
-      void mutate(
-        (key) => typeof key === "string" && key.startsWith(sessions + "?"),
-      );
-      router.push("/sessions/" + session.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to save session.");
-      setSaving(false);
-    }
-  }
-
+const features = [
+  {
+    Icon: Network,
+    title: "Multi-agent research",
+    text: "Eight specialized agents plan, search, analyze and verify each question in a LangGraph workflow.",
+  },
+  {
+    Icon: FileStack,
+    title: "Unified sources",
+    text: "Combine web results, academic papers and the pages of your own PDFs in one research session.",
+  },
+  {
+    Icon: BookOpenCheck,
+    title: "Traceable evidence",
+    text: "Follow each citation back to its original passage. Inspect conflicting evidence and unresolved claims.",
+  },
+  {
+    Icon: ShieldCheck,
+    title: "Private by design",
+    text: "Run document research offline with local models. Keep PDFs, embeddings and reports on your device.",
+  },
+];
+const stages = [
+  [
+    "Plan",
+    "The supervisor sets limits. The planner turns your question into focused queries.",
+  ],
+  [
+    "Retrieve",
+    "Web, academic and document agents search your selected sources in parallel.",
+  ],
+  [
+    "Verify",
+    "Analysis extracts claims. Verification checks for support and conflicting evidence.",
+  ],
+  [
+    "Report",
+    "The report agent organizes findings and adds validated references to the Markdown.",
+  ],
+];
+export default function Landing() {
   return (
-    <div className="home mx-auto w-full max-w-[806px] pb-14">
-      <div className="landscape mx-auto" aria-hidden="true" />
-      <h1 className="mb-8 text-center font-serif text-[clamp(2rem,3.35vw,3rem)] leading-[1.12] tracking-[-0.046em]">
-        What would you like to <em>research?</em>
-      </h1>
-      <form
-        className="composer rounded-[22px] border bg-card p-4 sm:p-5"
-        onSubmit={save}
-      >
-        <textarea
-          aria-label="Research question"
-          ref={input}
-          value={question}
-          disabled={saving}
-          onChange={(e) => {
-            setQuestion(e.target.value);
-            setError("");
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              e.currentTarget.form?.requestSubmit();
-            }
-          }}
-          maxLength={2000}
-          rows={3}
-          placeholder="Ask a research question or describe a topic…"
-          className="block min-h-24 w-full resize-none px-1 pt-1 text-base leading-relaxed outline-none! placeholder:text-muted-foreground/85 sm:text-[17px]"
-        />
-        {error && (
-          <p
-            className="mb-3 px-1 text-sm text-red-600 dark:text-red-400"
-            role="alert"
+    <div className="landing">
+      <header className="border-b border-border/80">
+        <div className="container-hive flex h-[74px] items-center justify-between gap-1 min-[360px]:gap-4">
+          <Brand />
+          <nav
+            aria-label="Page sections"
+            className="hidden items-center gap-9 text-sm text-muted-foreground lg:flex"
           >
-            {error}
-          </p>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <fieldset
-            className="flex rounded-xl border border-border/60 bg-muted p-1"
-            disabled={saving}
-          >
-            <legend className="sr-only">Research mode</legend>
-            {(["quick", "deep"] as const).map((value) => {
-              const Icon = value === "quick" ? Zap : Layers;
-              return (
-                <label key={value} className="mode-choice">
-                  <input
-                    className="sr-only"
-                    type="radio"
-                    name="mode"
-                    value={value}
-                    checked={mode === value}
-                    onChange={() => setMode(value)}
-                  />
-                  <Icon size={16} />
-                  {value}
-                </label>
-              );
-            })}
-          </fieldset>
-          <Button
-            type="submit"
-            disabled={saving}
-            title="Create session (Ctrl or ⌘ + Enter)"
-            className="h-11 gap-3 rounded-xl px-5 max-[430px]:w-full"
-          >
-            {saving ? (
-              <>
-                Saving <LoaderCircle size={17} className="animate-spin" />
-              </>
-            ) : (
-              <>
-                Create session <ArrowRight size={17} />
-              </>
-            )}
-          </Button>
+            <a href="#features">Features</a>
+            <a href="#workflow">How it works</a>
+            <Link href="/architecture">Architecture</Link>
+          </nav>
+          <div className="flex items-center gap-2 sm:gap-4">
+            <a
+              href={repository}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex"
+            >
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d={siGithub.path} />
+              </svg>{" "}
+              GitHub
+            </a>
+            <div className="hidden w-px h-5 bg-border sm:block" />
+            <ThemeToggle />
+            <Button
+              asChild
+              variant="outline"
+              className="h-9 px-3 max-sm:text-xs"
+            >
+              <Link href="/overview">
+                Dashboard{" "}
+                <ArrowUpRight className="max-[360px]:hidden" size={15} />
+              </Link>
+            </Button>
+          </div>
         </div>
-      </form>
-      <Suggestions
-        onSelect={(value) => {
-          if (!saving) {
-            setQuestion(value);
-            setError("");
-            input.current?.focus();
-          }
-        }}
-      />
+      </header>
+      <main>
+        <section className="relative overflow-hidden">
+          <div className="container-hive hero">
+            <div className="relative z-10">
+              <div className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/8 px-3 py-1.5 text-xs font-medium text-accent">
+                <Waypoints size={15} /> Multi-agent research platform
+              </div>
+              <h1 className="hero-title">
+                From questions to
+                <br />
+                <span>evidence-backed</span>
+                <br />
+                intelligence.
+              </h1>
+              <p className="max-w-[485px] text-[16px] leading-[1.65] text-muted-foreground sm:text-[17px]">
+                Eight AI agents work together to explore the web, academic
+                papers and your documents, then deliver a report with citations
+                you can verify.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Button asChild className="h-12 px-6 max-sm:px-4">
+                  <Link href="/new">
+                    Start Research <ArrowRight size={17} />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="h-12 px-5 max-sm:px-3"
+                >
+                  <Link href="/architecture">
+                    <GitFork size={16} /> Explore agents
+                  </Link>
+                </Button>
+              </div>
+              <div className="mt-6 flex items-center gap-2 text-[13px] text-muted-foreground">
+                <ShieldCheck size={16} /> Local-first{" "}
+                <span className="mx-1">·</span> No API keys required
+              </div>
+            </div>
+            <HiveIllustration />
+          </div>
+        </section>
+        <section aria-label="Technology stack" className="border-y bg-card/45">
+          <div className="container-hive flex flex-wrap items-center justify-between gap-6 py-8 max-sm:justify-center">
+            <span className="eyebrow text-muted-foreground max-md:hidden">
+              Built with
+            </span>
+            {[
+              siLanggraph,
+              siOllama,
+              siNextdotjs,
+              siFastapi,
+              siQdrant,
+              siSqlite,
+            ].map((tech) => (
+              <span
+                key={tech.slug}
+                className="inline-flex items-center gap-2 text-[18px] font-semibold tracking-[-.04em] text-foreground/65 max-sm:w-[38%] max-sm:text-base"
+              >
+                <svg
+                  aria-hidden="true"
+                  width="26"
+                  height="26"
+                  fill="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path d={tech.path} />
+                </svg>
+                {tech.title}
+              </span>
+            ))}
+          </div>
+        </section>
+        <section className="container-hive py-20" id="features">
+          <p className="eyebrow">Platform features</p>
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+            Research you can trace.
+          </h2>
+          <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {features.map(({ Icon, title, text }) => (
+              <article key={title} className="panel">
+                <div className="icon-tile">
+                  <Icon size={22} />
+                </div>
+                <h3 className="mt-6 mb-2 text-base font-semibold">{title}</h3>
+                <p className="subtext">{text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section id="workflow" className="border-t bg-card/50">
+          <div className="container-hive grid gap-12 py-20 md:grid-cols-2">
+            <div>
+              <div className="eyebrow">How it works</div>
+              <h2 className="my-4 text-3xl font-semibold tracking-tight sm:text-4xl">
+                Follow the research.
+              </h2>
+              <p className="subtext max-w-sm">
+                Watch each agent work, see when it revisits a gap and inspect
+                the evidence behind your report.
+              </p>
+              <Button asChild className="mt-6">
+                <Link href="/new">
+                  Start Research <ArrowRight size={16} />
+                </Link>
+              </Button>
+            </div>
+            <ol className="grid gap-7">
+              {stages.map(([title, text], i) => (
+                <li key={title} className="flex gap-5">
+                  <span className="font-mono text-sm text-accent">
+                    0{i + 1}
+                  </span>
+                  <div>
+                    <h3 className="font-semibold">{title}</h3>
+                    <p className="subtext mt-1">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      </main>
+      <footer className="border-t">
+        <div className="container-hive flex flex-wrap items-center justify-between gap-6 py-8">
+          <Brand />
+          <div className="flex flex-wrap gap-6 text-sm text-muted-foreground">
+            <Link href="/overview">Dashboard</Link>
+            <Link href="/architecture">Architecture</Link>
+            <a href={repository} className="flex items-center gap-2">
+              GitHub <ArrowUpRight size={14} />
+            </a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

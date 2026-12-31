@@ -139,3 +139,28 @@ def test_offline_search():
     service = SearchProviders(Settings(_env_file=None, offline_mode=True))
     hits, status = asyncio.run(service.gather("private", ["web", "academic"], 3))
     assert hits == [] and status == dict.fromkeys(["arxiv", "crossref", "ddgs"], "offline")
+
+
+@pytest.mark.parametrize(
+    "model,status", [("qwen2.5:3b", "available"), ("other", "missing_model"), (None, "unreachable")]
+)
+def test_dashboard_local_configuration(client, settings, monkeypatch, model, status):
+    settings.llm_provider = "ollama"
+    settings.offline_mode = True
+
+    async def tags(self, url):
+        assert url == "http://localhost:11434/api/tags"
+        if not model:
+            raise httpx.ConnectError("private detail")
+        return httpx.Response(
+            200, request=httpx.Request("GET", url), json={"models": [{"name": model}]}
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", tags)
+    assert client.get("/api/v1/retrieval/config").json()["ollama_status"] is None
+    result = client.get("/api/v1/retrieval/config?check_ollama=true")
+    data = result.json()
+    assert data["ollama_status"] == status and data["offline_mode"]
+    assert data["deep_budget"]["sources"] == 15
+    for sensitive in ("key", "base_url", "private detail", "qdrant_path", "database_url"):
+        assert sensitive not in result.text

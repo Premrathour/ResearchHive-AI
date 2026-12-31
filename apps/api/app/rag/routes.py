@@ -1,7 +1,9 @@
+import asyncio
 import json
 from typing import Annotated
 from uuid import UUID
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from sqlalchemy import delete, select
 from starlette.concurrency import run_in_threadpool
@@ -163,9 +165,30 @@ async def evidence(
 
 
 @router.get("/retrieval/config")
-def retrieval_config(index: Index) -> RetrievalConfig:
+async def retrieval_config(index: Index, check_ollama: bool = False) -> RetrievalConfig:
+    """Allowlisted display fields only. The optional probe never loads a model."""
+    cfg = index.settings
+    status = None
+    if check_ollama and cfg.llm_provider == "ollama":
+        url = str(cfg.ollama_base_url).rstrip("/") + "/api/tags"
+        try:
+            async with asyncio.timeout(2), httpx.AsyncClient(trust_env=False) as client:
+                response = await client.get(url)
+                response.raise_for_status()
+                models = {entry["name"] for entry in response.json()["models"]}
+                status = "available" if cfg.llm_model in models else "missing_model"
+        except (httpx.HTTPError, TimeoutError, ValueError, TypeError, KeyError):
+            status = "unreachable"
     return RetrievalConfig(
-        embedding_provider=index.settings.embedding_provider, max_pdf_mb=index.settings.max_pdf_mb
+        embedding_provider=cfg.embedding_provider,
+        max_pdf_mb=cfg.max_pdf_mb,
+        embedding_model=cfg.embedding_model if cfg.embedding_provider == "bge" else None,
+        offline_mode=cfg.offline_mode,
+        web_provider=cfg.web_provider,
+        academic_provider=cfg.academic_provider,
+        quick_budget=cfg.quick_budget,
+        deep_budget=cfg.deep_budget,
+        ollama_status=status,
     )
 
 

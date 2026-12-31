@@ -63,7 +63,7 @@ The remaining POST operations use JSON.
 | GET `/documents/{document_id}` | Metadata including status and OCR pages |
 | DELETE `/documents/{document_id}` | Remove PDF, references and vectors. 204 |
 | DELETE `/research/sessions/{session_id}/sources/{source_id}` | Remove a session source. 204 |
-| GET `/retrieval/config` | Active embedding provider and PDF size limit |
+| GET `/retrieval/config` | Embedding provider/model, PDF size limit, offline flag, active search providers, Quick and Deep budgets and optional Ollama status |
 | POST `/retrieval/search` | Search local documents and saved sources without network access |
 | POST `/research/sessions/{session_id}/evidence` | Fetch configured providers, index available sources and return ranked passages |
 
@@ -119,6 +119,12 @@ $pdf = curl.exe -fsS -F "file=@paper.pdf;type=application/pdf" "$api/documents" 
 $body = @{ query = "grid storage"; document_ids = @($pdf.id) } | ConvertTo-Json
 Invoke-RestMethod -Method Post "$api/retrieval/search" -ContentType "application/json" -Body $body
 ```
+
+`GET /retrieval/config?check_ollama=true` asks the backend to check the
+configured loopback daemon's `/api/tags` with a two-second deadline. The
+`ollama_status` value is `available`, `missing_model` or `unreachable`.
+It is null if the probe was omitted or another LLM is selected. No
+generation runs. Model presence alone does not verify inference quality.
 
 Processing completes within the upload request. Status is `ready`, `empty`
 or `needs_ocr`. Mixed PDFs expose `ocr_pages` alongside searchable text.

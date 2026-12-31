@@ -155,12 +155,49 @@ asyncio.run(verify())
   testing. The cloud did not access the laptop, run pretrained BGE or test
   real local inference. No live search or paid service was called. No model
   was downloaded. The owner-reported GPU observation remains separate.
-- Run the [Windows check](../README.md#day-3-on-an-existing-windows-checkout)
+- Run the [Windows check](../README.md#windows-model-check)
   on the model host. Review the actual wording as well as the citation check.
 
-## Next — Day 4, awaiting instruction
+## Day 4 — Research dashboard
 
-Reuse session status, persisted event UUIDs and the evidence API for the
-professional interface and React Flow visualization. Preserve explicit start,
-cancellation, offline scope, mock labels and partial results. Verify the local
-Ollama workflow before making any inference-quality or latency claims.
+- Added the landing page, Overview, New Research, History, Knowledge Base,
+  Agent Architecture, Settings and a session workspace with responsive
+  navigation, dark and light themes, local fonts and real backend status.
+- A single explicit submission creates a session and starts the selected
+  tools. The session page replays SSE events into React Flow and a timeline.
+  It supports cancellation, warning messages and partial reports. Citations
+  open the original quote, source, page and linked claim verdicts. Reports
+  support copying, Markdown downloads and browser print-to-PDF.
+- Added read-only provider and budget fields and an optional model-presence
+  probe to the existing retrieval configuration endpoint. No graph, database
+  or retrieval algorithm changes were required.
+
+### Verification
+
+- Linux checks passed. Pytest passed 91 tests in 32.54 seconds, including
+  three intercepted loopback status cases. Ruff, Alembic upgrade and schema
+  comparison, mock provider smoke, ESLint, TypeScript, six Node tests and the
+  Next.js production build passed. Node reported a non-blocking module type
+  warning while loading the TypeScript tests.
+- Chromium exercised the production UI, FastAPI, SQLite, local Qdrant,
+  PyMuPDF and LangGraph with deterministic mock inference, embeddings and
+  search. Tested invalid and duplicate uploads, drag-and-drop, a selected
+  PDF search, Deep submission, citation navigation to page 2, Markdown copy
+  and download, browser PDF output, themes, history filters and pagination.
+  The report and 22 saved events reopened after a server restart.
+- A delayed mock search allowed testing live parallel agents. The browser
+  recovered from an interrupted SSE connection and its event count matched
+  the persisted events before and after cancellation. Confirmed deletion,
+  a loading skeleton, a forced 503 and successful retry.
+- Browser runs covered 1440px desktop and 390px mobile. Additional checks
+  at 320px and 768px found a narrow landing header overflow. After the fix,
+  all eight screens fit both widths. The frontend checks passed again.
+- Windows, pretrained BGE, live web providers and the laptop's Ollama daemon
+  were outside this cloud test. No models were downloaded or paid APIs used.
+  Follow the [Windows check](../README.md#windows-model-check) for real inference.
+
+## Next — Day 5, awaiting instruction
+
+Verify the local model path first. Evaluate retrieval and citation quality
+on reproducible examples and measure performance separately for mock and
+real providers. Keep offline scope, partial reports and evidence IDs intact.

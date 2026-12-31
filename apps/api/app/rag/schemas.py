@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.config import Budget
 from app.models import DocumentStatus
 from app.rag.chunks import clean
 from app.schemas import Question, Record
@@ -103,6 +104,13 @@ class RetrievalOutput(BaseModel):
 class RetrievalConfig(BaseModel):
     embedding_provider: Literal["mock", "bge"]
     max_pdf_mb: int
+    embedding_model: str | None
+    offline_mode: bool
+    web_provider: str
+    academic_provider: str
+    quick_budget: Budget
+    deep_budget: Budget
+    ollama_status: Literal["available", "missing_model", "unreachable"] | None
 
 
 class OfflineQuestion(QueryInput):

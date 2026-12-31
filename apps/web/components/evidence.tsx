@@ -1,3 +1,4 @@
+import { safeUrl } from "@/lib/api";
 import { ArrowUpRight } from "lucide-react";
 import type { Retrieval } from "@/lib/knowledge";
 
@@ -32,10 +33,10 @@ export function Evidence({ result }: { result: Retrieval }) {
           <p className="mt-1 text-xs text-muted-foreground">
             {item.page_number ? "Page " + item.page_number : item.provider}
           </p>
-          <blockquote className="mt-3 max-h-64 overflow-auto border-l-2 border-amber-400 pl-4 leading-6 whitespace-pre-wrap">
+          <blockquote className="mt-3 max-h-64 overflow-auto border-l-2 border-accent pl-4 leading-6 whitespace-pre-wrap">
             {item.text}
           </blockquote>
-          {item.url && /^https?:\/\//i.test(item.url) && (
+          {item.url && safeUrl(item.url) && (
             <a
               href={item.url}
               target="_blank"

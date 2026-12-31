@@ -1,14 +1,23 @@
 # ResearchHive AI
 
-A single-user research workspace built with Next.js and FastAPI. Save
-questions, browse history, ingest PDFs, search local passages, and retrieve
-web and academic evidence. Explicitly start a local LangGraph run to inspect
-agent events, claim checks, conflicting evidence and a cited Markdown report.
-Creating a session leaves it pending until you choose sources and start.
+ResearchHive AI is a local, single-user research workspace. Choose web,
+academic or PDF sources and follow eight agents through a LangGraph run.
+Inspect claim checks, disagreements and original excerpts, then copy the
+report, download Markdown or print it to PDF. The default local stack needs
+no account, API key, hosted database, billing service or GPU.
+
+| Page | What to try |
+| --- | --- |
+| `/`, `/overview` | Explore the platform, then open the dashboard for persisted counts, reports and connectivity |
+| `/new` | Configure Quick or Deep research and explicitly start a run |
+| `/sessions/{id}` | Inspect the graph and timeline, cancel an active run, or open a saved report and citations |
+| `/history` | Filter by question, status and mode, sort, page through results and confirm deletion |
+| `/knowledge` | Drop a PDF, inspect metadata and search selected passages |
+| `/architecture`, `/settings` | Explore the graph, check active providers and budgets, switch themes |
 
 ## Windows setup
 
-Use PowerShell from the repository root. Install Git, Node.js 24 LTS with npm,
+Use PowerShell. Install Git, Node.js 24 LTS with npm,
 and uv if missing. Reopen PowerShell after installing these tools.
 
 ```powershell
@@ -17,11 +26,25 @@ winget install --id OpenJS.NodeJS.LTS -e
 winget install --id astral-sh.uv -e
 ```
 
-The API uses Python 3.11. The default research stack needs no API key,
-billing account, credit card, ChatGPT subscription, hosted database or GPU.
-Use local models for inference. No model downloads occur during normal startup.
-Existing Day 2 users should merge the new values from `.env.example` into
-their root `.env`. Existing environment variables override the defaults.
+For a new checkout after the Day 4 branch is published, run these commands.
+
+```powershell
+git clone --branch feature/day-04-frontend https://github.com/Premrathour/ResearchHive-AI.git
+cd ResearchHive-AI
+```
+
+For an existing checkout, save any local changes first. Run from its root.
+
+```powershell
+git status --short
+git fetch origin feature/day-04-frontend:refs/remotes/origin/feature/day-04-frontend
+git switch feature/day-04-frontend
+git pull --ff-only origin feature/day-04-frontend
+```
+
+Stop any running API and back up existing data before migration. From the
+root install the locked dependencies. Merge missing settings into any
+existing `.env`. Application startup never downloads model weights.
 
 ```powershell
 uv python install 3.11
@@ -35,11 +58,19 @@ npm.cmd --prefix apps/web ci
 
 ## Start locally
 
-Open two PowerShell terminals at the repository root. In the first, start the API.
+For a real offline report, use the [Windows model check](#windows-model-check).
+For a quick UI check without model files, use two PowerShell terminals from
+the repository root. The first uses **explicit mock providers** and disables
+internet search. These settings last for this terminal session.
 
 ```powershell
 cd apps\api
-uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --no-access-log
+$env:OFFLINE_MODE = "true"
+$env:LLM_PROVIDER = "mock"
+$env:EMBEDDING_PROVIDER = "mock"
+$env:WEB_PROVIDER = "mock"
+$env:ACADEMIC_PROVIDER = "mock"
+uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 In the second, start Next.js.
@@ -55,16 +86,21 @@ There is no authentication or tenant isolation.
 
 ## Verify
 
-1. Check that the header says **Backend connected**. In Settings confirm
-   that the configured provider is Ollama. This label does not test the daemon.
-2. Pick an example or type a question, select Deep and click **Create session**.
-   Check the saved question, mode and Pending status.
-3. Stop and restart the API using the same command. Reload Research History
-   and reopen the session. The session URL should be unchanged.
-4. Choose uploaded PDFs or enable internet search on the session page.
-   Start research, follow agent activity and open a citation in the report.
-   A completed run may be partial. Check warnings and inspect the original
-   excerpts. Cancel a running session to stop it. Create a new session to retry.
+1. Check **Backend connected**. Settings shows the active model or mock label.
+   **Ollama available** means that the configured model appeared in the
+   daemon's model list. The [local check](#windows-model-check) exercises inference.
+2. In **Knowledge Base**, upload a text PDF. Select it and search for a phrase
+   from a known page. Check the page and excerpt. Image-only PDFs need OCR.
+3. In **New Research**, select **Offline documents only** if not already
+   enabled, choose the PDF, ask about that passage and click **Start Research**
+   once. The UI creates a pending session and explicitly starts it. A saved
+   pending session can be opened from history if starting fails.
+4. Follow the graph and timeline. In a completed report, select a citation,
+   compare the excerpt and page against the PDF and check limitations. Try
+   **Markdown** and **Print / PDF** → **Save as PDF**. Check **Workflow &
+   activity** for the replay. Reopen from history after a restart.
+5. To test cancellation, start another run and click **Cancel research** while
+   it is active. Retry a terminal session by starting a new one.
 
 To run the full check locally, stop the web server first and run from the root.
 
@@ -73,15 +109,25 @@ uv run --project apps/api --locked python scripts/check.py
 ```
 
 This runs Ruff lint and formatting checks, Alembic upgrade and schema comparison,
-Pytest, a mock smoke test, ESLint, TypeScript and the Next.js production build.
+Pytest, a mock smoke test, ESLint, TypeScript, Node tests and the Next.js build.
 Checks use temporary SQLite and Qdrant storage and mock network providers. To serve the build use `npm.cmd --prefix apps/web start`
 with the API running.
 
-## Day 3 on an existing Windows checkout
+## Windows model check
 
-Keep Ollama bound to loopback and use the existing Qwen model and cached BGE
-weights. Stop the API and back up SQLite before upgrading. From the repository
-root in PowerShell, install the locked graph dependency and run the real check.
+Use the existing Qwen model and cached BGE weights. For a new machine see
+[one-time setup](#offline-document-research-on-windows). Skip all downloads
+for cached weights. If Ollama is already running locally, leave it running.
+Otherwise start one loopback server in its own PowerShell window.
+
+```powershell
+$env:OLLAMA_HOST = "127.0.0.1:11434"
+$env:OLLAMA_NO_CLOUD = "1"
+ollama serve
+```
+
+From the repository root in a fresh terminal with the API stopped, run the
+existing offline verifier. It creates its own PDF, session and temporary storage.
 
 ```powershell
 cd apps\api
@@ -90,6 +136,7 @@ $env:OLLAMA_BASE_URL = "http://localhost:11434"
 $env:LLM_MODEL = "qwen2.5:3b"
 $env:LLM_PROVIDER = "ollama"
 $env:EMBEDDING_PROVIDER = "bge"
+$env:EMBEDDING_DEVICE = "cpu"
 $env:HF_HUB_OFFLINE = "1"
 $env:OFFLINE_MODE = "true"
 uv run --locked --extra bge alembic upgrade head
@@ -114,8 +161,8 @@ uv run --locked --extra bge uvicorn app.main:app --host 127.0.0.1 --port 8000 --
 npm.cmd --prefix apps/web run dev
 ```
 
-At `http://127.0.0.1:3000`, upload a PDF in Knowledge Base, create a question,
-check the file and choose **Start research**. To allow internet research set
+At `http://127.0.0.1:3000`, [verify one PDF run](#verify).
+To allow internet research set
 `$env:OFFLINE_MODE = "false"` before starting the API and explicitly select
 web or academic sources. Search terms leave the device. A PDF-only run stays
 local. Graph inference permits Ollama or explicit mock mode only.
@@ -239,13 +286,14 @@ Quit Ollama from the system tray, reopen PowerShell and start the local
 server if the Windows app is not running it. Run only one server.
 
 ```powershell
+$env:OLLAMA_HOST = "127.0.0.1:11434"
 $env:OLLAMA_NO_CLOUD = "1"
 ollama serve
 ```
 
-In a second PowerShell terminal at the repository root, follow the
-[CPU setup](#optional-cpu-semantic-search) through the BGE smoke test.
-Then run the following with the previous FastAPI process stopped.
+Follow [CPU setup](#optional-cpu-semantic-search) through the BGE smoke test.
+In a fresh PowerShell terminal at the repository root, skip the pull if
+`ollama list` already shows the model. Keep the previous FastAPI process stopped.
 
 ```powershell
 ollama pull qwen2.5:3b

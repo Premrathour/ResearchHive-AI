@@ -15,37 +15,37 @@ const topics = [
   {
     label: "Technology",
     icon: Cpu,
-    color: "bg-[#efecff] text-[#7055b2]",
+    color: "bg-accent/10 text-accent",
     question: "How are small language models changing edge computing?",
   },
   {
     label: "Climate",
     icon: Leaf,
-    color: "bg-[#e5f3e8] text-[#397652]",
+    color: "bg-accent/10 text-accent",
     question: "What are the most promising methods for carbon capture?",
   },
   {
     label: "Health",
     icon: HeartPulse,
-    color: "bg-[#ffebe5] text-[#bd5b42]",
+    color: "bg-accent/10 text-accent",
     question: "How does sleep quality affect long-term memory?",
   },
   {
     label: "Oceans",
     icon: Waves,
-    color: "bg-[#e5efff] text-[#366599]",
+    color: "bg-accent/10 text-accent",
     question: "How do marine heatwaves affect coral reef recovery?",
   },
   {
     label: "Policy",
     icon: Scale,
-    color: "bg-[#fff1d4] text-[#925c1a]",
+    color: "bg-accent/10 text-accent",
     question: "Which policies make housing more affordable in cities?",
   },
   {
     label: "Space",
     icon: Orbit,
-    color: "bg-[#f4eafa] text-[#8d4997]",
+    color: "bg-accent/10 text-accent",
     question: "What can exoplanet atmospheres tell us about habitability?",
   },
 ];
@@ -57,24 +57,26 @@ export function Suggestions({
 }) {
   const [start, setStart] = useState(0);
   return (
-    <section className="mt-8 sm:mt-10">
+    <section className="mt-1">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold">Try an example</h2>
         <Button
           size="sm"
           variant="ghost"
           className="-mr-2 text-xs"
+          type="button"
           onClick={() => setStart((start + 3) % topics.length)}
         >
           <RefreshCw size={13} /> Refresh
         </Button>
       </div>
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         {topics
           .slice(start, start + 3)
           .map(({ label, icon: Icon, color, question }) => (
             <button
               key={label}
+              type="button"
               onClick={() => onSelect(question)}
               className="group rounded-2xl border bg-card p-4 text-left transition hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-sm sm:p-[18px]"
             >

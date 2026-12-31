@@ -36,7 +36,7 @@ def main() -> None:
             ["app.llm.smoke"],
         ]:
             subprocess.run([sys.executable, "-m", *args], cwd=API, env=env, check=True)
-    for name in ("lint", "typecheck", "build"):
+    for name in ("lint", "typecheck", "test", "build"):
         subprocess.run([npm, "run", name], cwd=WEB, check=True)
 
 

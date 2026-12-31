@@ -7,7 +7,8 @@ import { Shell } from "@/components/shell";
 
 export const metadata: Metadata = {
   title: "ResearchHive AI",
-  description: "A local workspace for your research questions and sessions.",
+  description:
+    "From questions to evidence-backed intelligence. Research with eight agents and trace every citation.",
 };
 
 export default function RootLayout({

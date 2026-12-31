@@ -14,8 +14,8 @@ into structured, evidence-backed reports.
   register accounts, or purchase anything. Ask before substantial installations
   or large downloads. No CUDA packages. Use CPU when GPU support is uncertain.
 - Prioritize functional, tested software and keep the architecture simple.
-- Implement only the phase the user explicitly requests. Day 3 adds the local
-  LangGraph engine. Wait for an explicit Day 4 prompt before UI redesign.
+- Implement only the phase the user explicitly requests. Day 4 integrates the
+  web dashboard. Wait for explicit Day 5 instructions before evaluation work.
 
 ## Required capabilities
 
@@ -45,7 +45,7 @@ into structured, evidence-backed reports.
 | PDF processing | PyMuPDF |
 | Real-time communication | Server-sent events (SSE) |
 | Visualization | React Flow |
-| Testing | Pytest |
+| Testing | Pytest, Node test runner and browser verification |
 | Deployment | Docker |
 
 ## Development roadmap
@@ -119,6 +119,20 @@ into structured, evidence-backed reports.
 - Keep the real Windows check separate from automated mock tests. Run
   `uv run --locked --extra bge python -m app.research.verify_local` from
   `apps/api` on the model host. Do not claim live verification from fixtures.
+
+## Frontend integration
+
+- Follow `apps/web/AGENTS.md` and the installed Next.js docs. Use the typed
+  same-origin API client, existing components, theme tokens and local fonts.
+- A click on Start Research creates a session and then requests execution.
+  Reuse an existing pending ID on retry. Never run a session on page load.
+- Source metrics from persisted records and agent states from selected tools
+  and real events. Keep SSE cleanup, UUID deduplication and terminal replay.
+- Keep report text inert. Only map citation labels returned by the evidence
+  API. Preserve partial and mock labels in exports. Do not infer confidence
+  from similarity or treat model availability as a successful inference.
+- Run `npm test` from `apps/web` for graph and URL regression tests. Test
+  desktop and narrow screens, both themes and a PDF flow after UI changes.
 
 ## Phase completion
 

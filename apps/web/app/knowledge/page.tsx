@@ -1,12 +1,19 @@
 "use client";
 
-import { BookOpen, FileText, Search, Trash2, Upload } from "lucide-react";
+import { BookOpen, FileText, Search, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import useSWR from "swr";
 import { Evidence } from "@/components/evidence";
 import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
-import { request, sessions, type ResearchSession } from "@/lib/api";
+import {
+  Heading,
+  Loading,
+  Remove,
+  useSessions,
+  Badge,
+} from "@/components/workspace";
+import { request, displayDate } from "@/lib/api";
 import {
   documents,
   retrieve,
@@ -33,7 +40,9 @@ export default function KnowledgePage() {
     mutate,
   } = useSWR<LibraryDocument[], Error>(documents);
   const { data: config } = useSWR<RetrievalConfig>("/retrieval/config");
-  const { data: history } = useSWR<ResearchSession[]>(sessions + "?limit=100");
+  const { data: history } = useSessions();
+  const [dragging, setDragging] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState("");
@@ -59,10 +68,19 @@ export default function KnowledgePage() {
   }
 
   function upload(file: File) {
-    void perform("Extracting and indexing PDF…", async () => {
+    setProgress(0);
+    void perform("Uploading", async () => {
+      if (
+        !/\.pdf$/i.test(file.name) ||
+        !file.size ||
+        (file.type && file.type !== "application/pdf")
+      )
+        throw new Error("Choose a nonempty PDF file.");
+      if (!(await file.slice(0, 5).text()).startsWith("%PDF-"))
+        throw new Error("The selected file has no PDF header.");
       if (config && file.size > config.max_pdf_mb * 1024 * 1024)
         throw new Error("PDF exceeds the upload limit.");
-      const item = await uploadPdf(file);
+      const item = await uploadPdf(file, setProgress);
       setNotice(
         files?.some((doc) => doc.id === item.id)
           ? "This PDF is already in your library."
@@ -73,12 +91,6 @@ export default function KnowledgePage() {
   }
 
   function remove(doc: LibraryDocument) {
-    if (
-      !window.confirm(
-        "Delete " + doc.filename + " and its passages and session references?",
-      )
-    )
-      return;
     void perform("Deleting document…", async () => {
       await request<void>(documents + "/" + doc.id, { method: "DELETE" });
       setSelected((ids) => ids.filter((id) => id !== doc.id));
@@ -89,8 +101,10 @@ export default function KnowledgePage() {
 
   return (
     <div className="page">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1>Knowledge Base</h1>
+      <Heading
+        title="Knowledge Base"
+        description="Manage your private PDF library and search indexed passages locally."
+      >
         <input
           type="file"
           accept="application/pdf,.pdf"
@@ -107,11 +121,49 @@ export default function KnowledgePage() {
           <Upload size={16} />
           Upload PDF
         </Button>
-      </div>
-      <p className="mt-3 text-sm text-muted-foreground">
-        Search saved material locally.{" "}
-        {config && "PDFs up to " + config.max_pdf_mb + " MB."}
-      </p>
+      </Heading>
+      <button
+        type="button"
+        disabled={!!busy}
+        onClick={() => input.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          if (e.dataTransfer.files.length !== 1) {
+            setFailure("Drop one PDF at a time.");
+            return;
+          }
+          upload(e.dataTransfer.files[0]);
+        }}
+        className={
+          "panel mb-5 grid w-full justify-items-center gap-2 border-dashed py-9 hover:border-accent " +
+          (dragging ? "border-accent bg-accent/10" : "")
+        }
+      >
+        <span className="icon-tile">
+          <Upload size={19} />
+        </span>
+        <span className="font-medium">
+          Drop a PDF here or <span className="text-accent">browse files</span>
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {config && "Up to " + config.max_pdf_mb + " MB · "}Text-based PDFs
+          only
+        </span>
+      </button>
+      {busy === "Uploading" && (
+        <progress
+          className="mb-2 w-full accent-primary"
+          value={progress}
+          max={100}
+          aria-label="PDF upload progress"
+        />
+      )}
       <form
         className="panel"
         onSubmit={(e) => {
@@ -132,7 +184,7 @@ export default function KnowledgePage() {
             disabled={!!busy}
             value={query}
             maxLength={2000}
-            className="h-10 min-w-0 flex-1 basis-56 rounded-lg border px-3 text-sm"
+            className="field h-10 flex-1 basis-56"
             onChange={(e) => {
               setQuery(e.target.value);
               setResult(undefined);
@@ -146,7 +198,7 @@ export default function KnowledgePage() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <select
             aria-label="Search scope"
-            className="max-w-full truncate rounded-lg border bg-card p-2 sm:max-w-[55%]"
+            className="min-w-0 max-w-full truncate rounded-lg border bg-card p-2 sm:max-w-[55%]"
             disabled={!!busy}
             value={session}
             onChange={(e) => {
@@ -178,11 +230,15 @@ export default function KnowledgePage() {
       </form>
       {(notice || busy) && (
         <p className="mt-4 text-sm" role="status">
-          {busy || notice}
+          {busy === "Uploading"
+            ? progress < 100
+              ? "Uploading " + progress + "%"
+              : "Extracting text and indexing…"
+            : busy || notice}
         </p>
       )}
       {failure && (
-        <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-4 text-sm text-danger">
           {failure}
         </p>
       )}
@@ -209,7 +265,7 @@ export default function KnowledgePage() {
         {error ? (
           <LoadError error={error} retry={() => mutate()} />
         ) : !files ? (
-          <p className="mt-4">Loading documents…</p>
+          <Loading label="Loading documents" />
         ) : !files.length ? (
           <div className="mt-4 rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
             <BookOpen className="mx-auto mb-3" size={26} />
@@ -240,19 +296,30 @@ export default function KnowledgePage() {
                     </span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {doc.page_count} {doc.page_count === 1 ? "page" : "pages"}{" "}
-                      · {describe(doc)}
+                      · {Math.ceil(doc.size_bytes / 1024)} KB ·{" "}
+                      {displayDate(doc.created_at)}
+                      {doc.ocr_pages.length > 0 && " · " + describe(doc)}
                     </span>
                   </span>
                 </label>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={"Delete " + doc.filename}
+                <span className="hidden sm:block">
+                  <Badge status={doc.status} />
+                </span>
+                <details className="relative">
+                  <summary className="text-xs text-accent">Details</summary>
+                  <div className="absolute right-0 z-10 mt-2 w-[min(65vw,300px)] rounded-xl border bg-card p-4 text-xs leading-6 wrap-anywhere shadow-xl">
+                    <Badge status={doc.status} />
+                    <p>{doc.title}</p>
+                    {doc.details.author && <p>Author · {doc.details.author}</p>}
+                    <p>SHA-256 · {doc.sha256}</p>
+                  </div>
+                </details>
+                <Remove
+                  title={doc.filename}
                   disabled={!!busy}
-                  onClick={() => remove(doc)}
-                >
-                  <Trash2 size={16} />
-                </Button>
+                  details="This removes the PDF, its indexed passages and unused session references."
+                  confirm={() => remove(doc)}
+                />
               </li>
             ))}
           </ul>

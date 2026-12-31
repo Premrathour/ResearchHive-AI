@@ -13,9 +13,8 @@ flowchart LR
     Factory -->|explicit live opt-in| Live[OpenAI-compatible HTTP]
 ```
 
-Next.js serves the workspace. SWR fetches real history and health. A successful
-POST commits the session before returning its ID. The UI refreshes session lists
-and navigates to `/sessions/{id}`. No job is scheduled. Only explicit inference actions invoke a language model.
+Next.js serves the landing page and workspace. The API persists a pending
+session on creation. Only an explicit start request schedules a graph run.
 
 FastAPI creates one engine per application lifespan. Each request gets a
 short-lived synchronous SQLAlchemy session. Sync routes run in FastAPI's thread
@@ -178,3 +177,47 @@ flowchart TD
   migration-only transaction with a foreign key check before commit. Application
   connections enforce keys. Interrupted runs become failed on restart. There
   is no durable in-flight checkpoint. Use one process and retry in a new session.
+
+## Day 4 dashboard
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Next.js workspace
+    participant API as FastAPI
+    participant DB as SQLite
+    User->>UI: Choose sources and start
+    UI->>API: POST sessions
+    API-->>UI: Pending UUID
+    UI->>API: POST start with selected tools and PDF IDs
+    API-->>UI: Accepted
+    UI->>API: GET status and open SSE
+    loop Until terminal event
+        API->>DB: Persist operational events
+        API-->>UI: Replay and stream event UUIDs
+        UI->>UI: Update React Flow and timeline
+    end
+    UI->>API: Read report, sources, claims and evidence
+    User->>UI: Select citation
+    UI->>UI: Resolve label to source, passage and claims
+```
+
+- The shell uses same-origin requests and SWR for connectivity and persisted
+  rows. Overview and History fetch 100 sessions per page and deduplicate by
+  ID before counting, sorting or filtering. This favors simple, accurate
+  local counts over scalability. Large histories will need server-side totals.
+- A submission lock spans creation and start. A failed start retains the
+  pending ID. A reload reads status without launching work. Status refreshes
+  every four seconds while active. EventSource retries with Last-Event-ID.
+  A closed connection can replay from the start. A set of UUIDs removes
+  duplicates. Terminal events and unmount close the stream.
+- React Flow shows eight agents plus a deterministic merge step. Unselected
+  branches are skipped. A follow-up resets eligible retrieval and downstream
+  stages. The Architecture page shows an idle graph with no event feed.
+- The viewer parses the backend's heading, bullet and citation conventions
+  into React text nodes. Only known evidence labels open dialogs. External
+  URLs require HTTP(S) and no embedded credentials. Downloads preserve the
+  saved Markdown. Print CSS isolates the report for browser PDF export.
+- Upload progress measures sent bytes. Indexing has a separate processing
+  state. The optional loopback Ollama probe checks model presence without
+  inference. It never returns credentials, storage paths or server addresses.

@@ -1,259 +1,189 @@
 "use client";
-
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FileText, Network, Square } from "lucide-react";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import useSWR, { useSWRConfig } from "swr";
+import { useState } from "react";
+import useSWR from "swr";
+import { Timeline, useActivity } from "@/components/activity";
+import { AgentGraph } from "@/components/agent-graph";
 import { LoadError } from "@/components/load-error";
+import { ResearchForm } from "@/components/research-form";
 import { ResearchResults } from "@/components/research-results";
 import { Button } from "@/components/ui/button";
-import {
-  displayDate,
-  request,
-  sessions,
-  type ResearchSession,
-} from "@/lib/api";
-import { documents, type LibraryDocument } from "@/lib/knowledge";
+import { Badge, Loading } from "@/components/workspace";
+import { request, displayDate, sessions, type Run } from "@/lib/api";
 
-interface Run extends ResearchSession {
-  partial: boolean;
-  execution: {
-    offline?: boolean;
-    runtime: string;
-    error?: string;
-    warnings?: string[];
-    source_types?: string[];
-  };
-}
-
-interface AgentEvent {
-  id: string;
-  event_type: string;
-  created_at: string;
-  message: string;
-  agent: string;
-}
-
-function Activity({ path, refresh }: { path: string; refresh: () => void }) {
-  const [events, setEvents] = useState<AgentEvent[]>([]);
-  const [retrying, setRetrying] = useState(false);
-  useEffect(() => {
-    const source = new EventSource("/api/v1" + path + "/events/stream");
-    source.onopen = () => setRetrying(false);
-    source.onerror = () => setRetrying(true);
-    source.onmessage = (message) => {
-      const row: AgentEvent = JSON.parse(message.data);
-      setEvents((prev) =>
-        prev.some((e) => e.id === row.id) ? prev : [row, ...prev],
-      );
-      if (
-        [
-          "research_completed",
-          "research_failed",
-          "research_cancelled",
-        ].includes(row.event_type)
-      ) {
-        source.close();
-        refresh();
-      }
-    };
-    return () => source.close();
-  }, [path, refresh]);
-  return (
-    <section className="panel">
-      <h2 className="font-semibold">Agent activity</h2>
-      {retrying && (
-        <p className="mt-2 text-sm">Reconnecting to the event stream…</p>
-      )}
-      <ol
-        className="mt-3 max-h-56 divide-y overflow-y-auto text-sm"
-        aria-live="polite"
-      >
-        {events.map((e) => (
-          <li key={e.id} className="flex flex-wrap gap-x-3 py-2">
-            <time className="text-muted-foreground tabular-nums">
-              {new Date(e.created_at).toLocaleTimeString()}
-            </time>
-            <span className="font-medium capitalize">{e.agent}</span>
-            {e.message}
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function Session({ path }: { path: string }) {
-  const { mutate: refreshLists } = useSWRConfig();
-  const { data, error, mutate } = useSWR<Run, Error>(path + "/status", {
-    refreshInterval: (run) => (run?.status === "running" ? 5000 : 0),
-  });
-  const library = useSWR<LibraryDocument[], Error>(
-    data?.status === "pending" ? documents : null,
-  );
-  const [selected, setSelected] = useState<string[]>([]);
-  const [online, setOnline] = useState<string[]>([]);
+function ActiveSession({
+  run,
+  path,
+  refresh,
+}: {
+  run: Run;
+  path: string;
+  refresh: () => Promise<unknown>;
+}) {
+  const { events, connection } = useActivity(path, refresh);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
-  if (error) return <LoadError error={error} retry={() => mutate()} />;
-  if (!data) return <p>Loading session…</p>;
-  const { status, execution } = data;
-  const kinds = [
-    ...(execution.offline ? [] : online),
-    ...(selected.length ? ["pdf"] : []),
-  ];
-  const ready = library.data?.filter((file) => file.status === "ready");
-
-  async function change(action: "start" | "cancel") {
+  const [workflow, setWorkflow] = useState(false);
+  const completed = run.status === "completed";
+  const replaying = run.status !== "running" && connection !== "Saved history";
+  async function cancel() {
     setBusy(true);
     setFailure("");
     try {
-      await request(path + "/" + action, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body:
-          action === "start"
-            ? JSON.stringify({ source_types: kinds, document_ids: selected })
-            : undefined,
-      });
+      await request(path + "/cancel", { method: "POST" });
     } catch (err) {
-      setFailure(err instanceof Error ? err.message : "Request failed.");
+      setFailure(err instanceof Error ? err.message : "Could not cancel.");
     } finally {
-      await mutate();
-      void refreshLists(
-        (key) => typeof key === "string" && key.startsWith(sessions + "?"),
-      );
+      await refresh();
       setBusy(false);
     }
   }
-
   return (
     <>
-      <h1 className="wrap-anywhere">{data.question}</h1>
-      <p className="mt-4 text-sm text-muted-foreground">
-        <span className="capitalize">{data.mode}</span> research · Saved{" "}
-        {displayDate(data.created_at)}
-      </p>
-      <section className="panel">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold capitalize" role="status">
-            {status}
-            {data.partial && " · Partial results"}
-          </h2>
-          <span className="text-xs text-muted-foreground">
-            {execution.runtime}
-          </span>
-          {status === "running" && (
+      <div className="report-controls my-5 flex flex-wrap items-center gap-3">
+        {completed && (
+          <div className="inline-flex rounded-xl bg-muted p-1">
             <Button
-              disabled={busy}
-              variant="outline"
-              onClick={() => change("cancel")}
+              size="sm"
+              variant={workflow ? "ghost" : "outline"}
+              aria-pressed={!workflow}
+              onClick={() => setWorkflow(false)}
             >
-              Cancel research
+              <FileText size={15} />
+              Report
             </Button>
+            <Button
+              size="sm"
+              variant={workflow ? "outline" : "ghost"}
+              aria-pressed={workflow}
+              onClick={() => setWorkflow(true)}
+            >
+              <Network size={15} />
+              Workflow & activity
+            </Button>
+          </div>
+        )}
+        {run.status === "running" && (
+          <Button
+            variant="outline"
+            disabled={busy}
+            className="text-danger"
+            onClick={cancel}
+          >
+            <Square size={14} />
+            Cancel research
+          </Button>
+        )}
+        <p className="text-xs text-muted-foreground">
+          {run.execution.source_types?.join(" · ")}{" "}
+          {run.execution.iteration
+            ? " · Round " + (run.execution.iteration + 1)
+            : ""}
+        </p>
+        {completed && !workflow && (
+          <span className="ml-auto text-xs text-muted-foreground">
+            {replaying ? connection : events.length + " saved events"}
+          </span>
+        )}
+      </div>
+      {failure && (
+        <p role="alert" className="failure mb-4">
+          {failure}
+        </p>
+      )}
+      {run.execution.error && (
+        <p className="notice mb-4">{run.execution.error}</p>
+      )}
+      {run.execution.warnings?.map((message) => (
+        <p className="notice mb-4" key={message}>
+          {message}
+        </p>
+      ))}
+      {run.partial && (
+        <p className="mb-4 text-sm text-warn">
+          Partial results. Review the limitations and unresolved claims before
+          using these findings.
+        </p>
+      )}
+      {completed && !workflow ? (
+        <ResearchResults path={path} />
+      ) : (
+        <div className="grid gap-5">
+          {replaying ? (
+            <Loading label="Loading agent history" />
+          ) : (
+            <AgentGraph run={run} events={events} />
           )}
-        </div>
-        {status === "pending" && (
-          <fieldset disabled={busy} className="mt-5 space-y-4 text-sm">
-            <legend className="font-medium">Choose sources</legend>
-            {!execution.offline && (
-              <div className="flex flex-wrap gap-5">
-                {["web", "academic"].map((kind) => (
-                  <label
-                    key={kind}
-                    className="flex items-center gap-2 capitalize"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={online.includes(kind)}
-                      onChange={(e) =>
-                        setOnline(
-                          e.target.checked
-                            ? [...online, kind]
-                            : online.filter((k) => k !== kind),
-                        )
-                      }
-                    />
-                    {kind}
-                  </label>
+          <div className="grid items-start gap-5 lg:grid-cols-[1.5fr_1fr]">
+            <Timeline events={events} connection={connection} />
+            <section className="panel">
+              <h2 className="section-title">Research plan</h2>
+              {!run.tasks.length && (
+                <p className="subtext mt-3">No tasks recorded yet.</p>
+              )}
+              <ol className="mt-2 divide-y">
+                {run.tasks.map((task) => (
+                  <li className="space-y-2 py-3" key={task.id}>
+                    <Badge status={task.status} />
+                    <p className="subtext wrap-anywhere">{task.description}</p>
+                  </li>
                 ))}
-              </div>
-            )}
-            <p className="text-muted-foreground">
-              {online.length && !execution.offline
-                ? "Search queries go to internet providers. Selected PDFs stay local."
-                : "Document-only research stays on this device."}
-            </p>
-            {library.error ? (
-              <LoadError error={library.error} retry={() => library.mutate()} />
-            ) : !ready ? (
-              <p>Loading documents…</p>
-            ) : (
-              ready.map((doc) => (
-                <label
-                  key={doc.id}
-                  className="flex items-center gap-2 wrap-anywhere"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(doc.id)}
-                    onChange={(e) =>
-                      setSelected(
-                        e.target.checked
-                          ? [...selected, doc.id]
-                          : selected.filter((id) => id !== doc.id),
-                      )
-                    }
-                  />
-                  {doc.filename} · {doc.page_count} pages
-                </label>
-              ))
-            )}
-            <div className="flex flex-wrap items-center gap-4">
-              <Button
-                disabled={busy || !kinds.length}
-                onClick={() => change("start")}
-              >
-                {busy ? "Starting…" : "Start research"}
-              </Button>
-              <Link href="/knowledge" className="underline">
-                Add PDFs in Knowledge Base
-              </Link>
-            </div>
-          </fieldset>
-        )}
-        {execution.source_types && (
-          <p className="mt-3 text-sm">
-            Sources · {execution.source_types.join(", ")}
-          </p>
-        )}
-        {execution.warnings?.map((message) => (
-          <p className="mt-2 text-sm" key={message}>
-            {message}
-          </p>
-        ))}
-        {(execution.error || failure) && (
-          <p role="alert" className="mt-3 text-sm text-red-600">
-            {failure || execution.error}
-          </p>
-        )}
-      </section>
-      {status !== "pending" && <Activity path={path} refresh={mutate} />}
-      {status === "completed" && <ResearchResults path={path} />}
+              </ol>
+            </section>
+          </div>
+        </div>
+      )}
     </>
   );
 }
-
+function Session({ path }: { path: string }) {
+  const { data, error, mutate } = useSWR<Run, Error>(path + "/status", {
+    refreshInterval: (run) => (run?.status === "running" ? 4000 : 0),
+  });
+  if (!data && error) return <LoadError error={error} retry={() => mutate()} />;
+  if (!data) return <Loading label="Loading session" />;
+  return (
+    <>
+      {error && (
+        <div className="mb-4">
+          <p className="notice" role="status">
+            Showing the last saved session status.
+          </p>
+          <LoadError error={error} retry={() => mutate()} />
+        </div>
+      )}
+      <div className="session-heading">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Badge status={data.status} />
+          {data.partial && <Badge status="partial" />}
+          <span className="tag capitalize">{data.mode} research</span>
+          <span className="text-xs text-muted-foreground">
+            {displayDate(data.created_at)}
+          </span>
+        </div>
+        <h1>{data.question}</h1>
+        <p className="subtext mt-3 mb-6">{data.execution.runtime}</p>
+      </div>
+      {data.status === "pending" ? (
+        <ResearchForm pending={data} refresh={mutate} />
+      ) : (
+        <ActiveSession run={data} path={path} refresh={mutate} />
+      )}
+    </>
+  );
+}
 export default function SessionPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <div className="page">
+    <div className="page session-page">
       <Link
-        className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        className="mb-6 inline-flex items-center gap-2 text-[13px] text-muted-foreground hover:text-foreground"
         href="/history"
       >
-        <ArrowLeft size={15} /> Research History
+        <ArrowLeft size={15} />
+        Research History
       </Link>
       <Session key={id} path={sessions + "/" + encodeURIComponent(id)} />
     </div>
